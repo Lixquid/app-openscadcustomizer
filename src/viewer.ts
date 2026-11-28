@@ -30,11 +30,76 @@ renderer?.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1f232b);
 
-const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100000);
-camera.position.set(150, 120, 150);
+/** How the scene is projected onto the screen. */
+export type ProjectionMode = "perspective" | "isometric";
 
-const controls = new OrbitControls(camera, canvas);
+const perspectiveCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 100000);
+perspectiveCamera.position.set(150, 120, 150);
+
+// Isometric mode uses an orthographic camera. Camera distance does not
+// affect its size, so the visible area is controlled by orthoHeight * zoom.
+const orthoCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100000);
+orthoCamera.position.copy(perspectiveCamera.position);
+
+let projectionMode: ProjectionMode = "perspective";
+/** Frustum height (world units) of the ortho camera at zoom 1. */
+let orthoHeight = 200;
+
+const controls = new OrbitControls(perspectiveCamera, canvas);
 controls.enableDamping = true;
+const orthoControls = new OrbitControls(orthoCamera, canvas);
+orthoControls.enableDamping = true;
+orthoControls.enabled = false;
+
+function updateOrthoFrustum() {
+  const half = orthoHeight / 2;
+  const aspect = perspectiveCamera.aspect || 1;
+  orthoCamera.left = -half * aspect;
+  orthoCamera.right = half * aspect;
+  orthoCamera.top = half;
+  orthoCamera.bottom = -half;
+  orthoCamera.updateProjectionMatrix();
+}
+
+/** Camera projection the viewer currently renders with. */
+export function getProjectionMode(): ProjectionMode {
+  return projectionMode;
+}
+
+/**
+ * Switch between perspective and isometric (orthographic) projection.
+ * The current view direction and framing are preserved: the new camera
+ * shows the same area of the scene from the same angle.
+ */
+export function setProjectionMode(mode: ProjectionMode) {
+  if (mode === projectionMode) return;
+  projectionMode = mode;
+  const direction = new THREE.Vector3();
+  if (mode === "isometric") {
+    direction.copy(perspectiveCamera.position).sub(controls.target).normalize();
+    const distance = perspectiveCamera.position.distanceTo(controls.target);
+    // Match the ortho frustum to what the perspective camera currently shows.
+    orthoHeight = 2 * distance * Math.tan((perspectiveCamera.fov * Math.PI) / 360);
+    orthoCamera.zoom = 1;
+    orthoControls.target.copy(controls.target);
+    orthoCamera.position.copy(controls.target).addScaledVector(direction, distance);
+    orthoCamera.near = 0.1;
+    orthoCamera.far = distance * 10;
+    updateOrthoFrustum();
+  } else {
+    direction.copy(orthoCamera.position).sub(orthoControls.target).normalize();
+    // Zoomed-in ortho views show less; convert back to a perspective distance.
+    const visibleHeight = orthoHeight / orthoCamera.zoom;
+    const distance = visibleHeight / (2 * Math.tan((perspectiveCamera.fov * Math.PI) / 360));
+    controls.target.copy(orthoControls.target);
+    perspectiveCamera.position.copy(controls.target).addScaledVector(direction, distance);
+    perspectiveCamera.near = Math.max(0.1, distance / 100);
+    perspectiveCamera.far = distance * 10;
+    perspectiveCamera.updateProjectionMatrix();
+  }
+  controls.enabled = mode === "perspective";
+  orthoControls.enabled = mode === "isometric";
+}
 
 /** Center and camera distance of the current framing, used by view presets. */
 const viewCenter = new THREE.Vector3();
@@ -60,11 +125,19 @@ const VIEW_DIRECTIONS: Record<ViewName, THREE.Vector3> = {
   back: new THREE.Vector3(0, 0, -1),
 };
 
+/** Move both cameras (they are kept in sync) so view presets work in either projection mode. */
+function applyViewToCameras(direction: THREE.Vector3) {
+  controls.target.copy(viewCenter);
+  orthoControls.target.copy(viewCenter);
+  perspectiveCamera.position.copy(viewCenter).addScaledVector(direction, viewDistance);
+  orthoCamera.position.copy(viewCenter).addScaledVector(direction, viewDistance);
+  controls.update();
+  orthoControls.update();
+}
+
 /** Snap the camera to a named view (or the default reset framing). */
 export function setView(view: ViewName) {
-  controls.target.copy(viewCenter);
-  camera.position.copy(viewCenter).addScaledVector(VIEW_DIRECTIONS[view], viewDistance);
-  controls.update();
+  applyViewToCameras(VIEW_DIRECTIONS[view]);
 }
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 2.2));
@@ -80,15 +153,17 @@ function resize() {
   const width = canvas.clientWidth || 1;
   const height = canvas.clientHeight || 1;
   renderer?.setSize(width, height, false);
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
+  perspectiveCamera.aspect = width / height;
+  perspectiveCamera.updateProjectionMatrix();
+  updateOrthoFrustum();
 }
 new ResizeObserver(resize).observe(canvas);
 resize();
 
 renderer?.setAnimationLoop(() => {
   controls.update();
-  renderer.render(scene, camera);
+  orthoControls.update();
+  renderer.render(scene, projectionMode === "isometric" ? orthoCamera : perspectiveCamera);
 });
 
 /** Remove any previously displayed model. */
@@ -101,19 +176,29 @@ function frameModel(bbox: THREE.Box3) {
   const size = bbox.getSize(new THREE.Vector3());
   const center = bbox.getCenter(new THREE.Vector3());
   const maxDim = Math.max(size.x, size.y, size.z) || 1;
-  const distance = (maxDim / 2) / Math.tan((camera.fov * Math.PI) / 360) * 1.4;
-
-  controls.target.copy(center);
-  const direction = new THREE.Vector3(1, 0.8, 1).normalize();
-  camera.position.copy(center).addScaledVector(direction, distance);
-  camera.near = maxDim / 100;
-  camera.far = distance * 10;
-  camera.updateProjectionMatrix();
-  controls.update();
+  const distance = (maxDim / 2) / Math.tan((perspectiveCamera.fov * Math.PI) / 360) * 1.4;
 
   // Remember the framing so view presets can be applied later.
   viewCenter.copy(center);
   viewDistance = distance;
+  // The ortho frustum height at the reset framing matches the perspective one.
+  orthoHeight = maxDim * 1.4;
+  orthoCamera.zoom = 1;
+  updateOrthoFrustum();
+
+  controls.target.copy(center);
+  orthoControls.target.copy(center);
+  const direction = new THREE.Vector3(1, 0.8, 1).normalize();
+  perspectiveCamera.position.copy(center).addScaledVector(direction, distance);
+  orthoCamera.position.copy(center).addScaledVector(direction, distance);
+  perspectiveCamera.near = maxDim / 100;
+  perspectiveCamera.far = distance * 10;
+  orthoCamera.near = 0.1;
+  orthoCamera.far = distance * 10;
+  perspectiveCamera.updateProjectionMatrix();
+  orthoCamera.updateProjectionMatrix();
+  controls.update();
+  orthoControls.update();
 
   // Scale the grid helper to the model.
   const grid = new THREE.GridHelper(

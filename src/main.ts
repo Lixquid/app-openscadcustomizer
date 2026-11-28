@@ -6,7 +6,10 @@ import {
   clearModel as clearModel3d,
   showStl,
   setView,
+  setProjectionMode,
+  getProjectionMode,
   previewAvailable,
+  type ProjectionMode,
   type ViewName,
 } from "./viewer";
 
@@ -256,6 +259,22 @@ outputToggle.addEventListener("click", () => toggleBottomPanel("output"));
 
 for (const button of document.querySelectorAll<HTMLButtonElement>("#viewer-footer button[data-view]")) {
   button.addEventListener("click", () => setView(button.dataset.view as ViewName));
+}
+
+// Global projection toggle: switches every view between perspective and
+// isometric (orthographic). The active button is highlighted; the inactive
+// one uses the hover styling.
+const projectionButtons =
+  document.querySelectorAll<HTMLButtonElement>("#viewer-footer button[data-projection]");
+for (const button of projectionButtons) {
+  button.addEventListener("click", () => {
+    const mode = button.dataset.projection as ProjectionMode;
+    if (mode === getProjectionMode()) return;
+    setProjectionMode(mode);
+    for (const other of projectionButtons) {
+      other.classList.toggle("active", other === button);
+    }
+  });
 }
 
 // --- Render worker -----------------------------------------------------------

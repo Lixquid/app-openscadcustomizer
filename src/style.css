@@ -233,6 +233,14 @@ button.secondary:not(:disabled):hover,
   color: var(--accent);
 }
 
+/* The active projection button keeps the hover styling permanently, with a
+   subtle fill to distinguish it from a mere hover. */
+#viewer-footer button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
 /* Explicitly defeat the `display: flex` above, which would otherwise
    override the UA stylesheet's `[hidden] { display: none }` rule. */
 #viewer-footer[hidden] {
