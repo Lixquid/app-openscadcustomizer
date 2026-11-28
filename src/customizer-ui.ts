@@ -47,11 +47,6 @@ export function mountCustomizer(
   title.textContent = "Customize";
   header.append(title);
 
-  const hint = document.createElement("span");
-  hint.className = "customizer-hint";
-  hint.textContent = "Changes are applied to the model only when you click Render.";
-  header.append(hint);
-
   const resetButton = document.createElement("button");
   resetButton.type = "button";
   resetButton.textContent = "Reset";

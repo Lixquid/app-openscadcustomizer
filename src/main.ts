@@ -4,16 +4,27 @@ import { applyValues, parseCustomizer, type CustomizerModel } from "./customizer
 import { mountCustomizer, type CustomizerPanel } from "./customizer-ui";
 import { clearModel as clearModel3d, showStl } from "./viewer";
 
-const form = document.querySelector<HTMLFormElement>("#load-form")!;
+// --- Title bar / Load Model dialog -----------------------------------------
+
+const loadDialog = document.querySelector<HTMLDialogElement>("#load-dialog")!;
+const openLoadButton = document.querySelector<HTMLButtonElement>("#open-load")!;
+const loadForm = document.querySelector<HTMLFormElement>("#load-form")!;
 const urlInput = document.querySelector<HTMLInputElement>("#url-input")!;
-const renderButton = document.querySelector<HTMLButtonElement>("#render-button")!;
+const confirmLoadButton = document.querySelector<HTMLButtonElement>("#confirm-load")!;
+const loadProgress = document.querySelector<HTMLParagraphElement>("#load-progress")!;
+
+// --- Page layout -------------------------------------------------------------
+
 const statusEl = document.querySelector<HTMLDivElement>("#status")!;
 const customizeSection = document.querySelector<HTMLElement>("#customize-section")!;
+const viewerEmpty = document.querySelector<HTMLElement>("#viewer-empty")!;
+const bottomPanel = document.querySelector<HTMLElement>("#bottom-panel")!;
+const filesToggle = document.querySelector<HTMLButtonElement>("#files-toggle")!;
+const outputToggle = document.querySelector<HTMLButtonElement>("#output-toggle")!;
 const filesSection = document.querySelector<HTMLElement>("#files-section")!;
 const filesList = document.querySelector<HTMLUListElement>("#files-list")!;
 const logSection = document.querySelector<HTMLElement>("#log-section")!;
 const logOutput = document.querySelector<HTMLPreElement>("#log-output")!;
-const viewerEmpty = document.querySelector<HTMLElement>("#viewer-empty")!;
 
 /** Fetched dependency tree of the current model (URL -> source text). */
 let loadedFiles: Map<string, string> | null = null;
@@ -22,10 +33,12 @@ let mainPath: string | null = null;
 let customizerModel: CustomizerModel | null = null;
 let panel: CustomizerPanel | null = null;
 let busy = false;
+/** In-flight model download; non-null only while the dialog is loading. */
+let loadAbort: AbortController | null = null;
 
 /** Fetch a text resource, failing with a helpful message on CORS or 404. */
-async function fetchText(url: string): Promise<string> {
-  const response = await fetch(url);
+async function fetchText(url: string, signal?: AbortSignal): Promise<string> {
+  const response = await fetch(url, { signal });
   if (!response.ok) {
     throw new Error(`HTTP ${response.status} while fetching ${url}`);
   }
@@ -36,8 +49,14 @@ async function fetchText(url: string): Promise<string> {
  * Download the entry .scad file, then recursively download every file it
  * `use`s / `include`s (transitively), resolving paths relative to the
  * importing file's URL just like OpenSCAD does.
+ *
+ * `onProgress` receives (files downloaded, files still to download).
  */
-async function collectFiles(entryUrl: string) {
+async function collectFiles(
+  entryUrl: string,
+  signal: AbortSignal,
+  onProgress: (fetched: number, remaining: number) => void,
+) {
   const files = new Map<string, string>();
   const queue = [entryUrl];
   let fetched = 0;
@@ -45,9 +64,9 @@ async function collectFiles(entryUrl: string) {
   while (queue.length > 0) {
     const url = queue.shift()!;
     if (files.has(url)) continue;
-
-    setStatus(`Fetching (${fetched + 1})... ${url}`);
-    files.set(url, await fetchText(url));
+    // The file being fetched right now counts as "still to download".
+    onProgress(fetched, queue.length + 1);
+    files.set(url, await fetchText(url, signal));
     fetched++;
 
     const baseDir = new URL(".", url).toString();
@@ -58,6 +77,7 @@ async function collectFiles(entryUrl: string) {
       }
     }
   }
+  onProgress(fetched, 0);
   return files;
 }
 
@@ -68,7 +88,6 @@ function setStatus(text: string, isError = false) {
 }
 
 function appendLog(text: string, isError = false) {
-  logSection.hidden = false;
   const line = document.createElement("span");
   line.textContent = text + "\n";
   if (isError) line.style.color = "var(--error)";
@@ -83,12 +102,113 @@ function clearModel() {
 
 function setBusy(value: boolean) {
   busy = value;
-  renderButton.disabled = value;
-  urlInput.disabled = value;
+  confirmLoadButton.disabled = value;
   panel?.setBusy(value);
 }
 
-// --- Render worker ---------------------------------------------------------
+// --- Load Model dialog -------------------------------------------------------
+
+openLoadButton.addEventListener("click", () => {
+  loadProgress.hidden = true;
+  loadProgress.classList.remove("error");
+  loadDialog.showModal();
+});
+
+// Closing the dialog (Cancel button or Esc) while a download is running
+// aborts it — no model changes are applied.
+loadDialog.addEventListener("close", () => {
+  loadAbort?.abort();
+  loadAbort = null;
+});
+
+loadForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  void startLoad(urlInput.value.trim());
+});
+
+/** Download the dependency tree and, on success, apply and render it. */
+async function startLoad(entryUrl: string) {
+  if (busy || loadAbort) return;
+  const controller = new AbortController();
+  loadAbort = controller;
+  confirmLoadButton.disabled = true;
+  urlInput.disabled = true;
+  loadProgress.hidden = false;
+  loadProgress.classList.remove("error");
+
+  try {
+    const files = await collectFiles(entryUrl, controller.signal, (fetched, remaining) => {
+      loadProgress.textContent = `${fetched} file(s) downloaded, ${remaining} to download.`;
+    });
+    loadAbort = null;
+    loadProgress.hidden = true;
+    loadDialog.close();
+    await applyModel(entryUrl, files);
+  } catch (e) {
+    // Aborted downloads just close the dialog — keep the current model.
+    if (controller.signal.aborted) return;
+    loadProgress.textContent =
+      `${e instanceof Error ? e.message : String(e)}` +
+      " — the server must allow cross-origin requests (CORS).";
+    loadProgress.classList.add("error");
+  } finally {
+    loadAbort = null;
+    confirmLoadButton.disabled = false;
+    urlInput.disabled = false;
+  }
+}
+
+/** Apply a freshly downloaded dependency tree: customizer + render. */
+async function applyModel(entryUrl: string, files: Map<string, string>) {
+  loadedFiles = files;
+  mainUrl = entryUrl;
+  mainPath = virtualPathForUrl(entryUrl);
+
+  // Reset the output panes for the new model.
+  logOutput.textContent = "";
+  filesList.textContent = "";
+  for (const [url, content] of files) {
+    const li = document.createElement("li");
+    li.append(
+      virtualPathForUrl(url),
+      Object.assign(document.createElement("span"), {
+        className: "bytes",
+        textContent: `${content.length} bytes`,
+      }),
+    );
+    filesList.append(li);
+  }
+
+  // Only the directly downloaded (entry) file exposes parameters.
+  customizerModel = parseCustomizer(files.get(entryUrl)!);
+  panel?.destroy();
+  panel = mountCustomizer(customizerModel, customizeSection, renderCustomized);
+
+  await runRender(files, mainPath);
+}
+
+// --- Bottom panel toolbar ----------------------------------------------------
+
+type BottomPanelKind = "files" | "output";
+let openBottomPanel: BottomPanelKind | null = null;
+
+function updateBottomPanel() {
+  filesSection.hidden = openBottomPanel !== "files";
+  logSection.hidden = openBottomPanel !== "output";
+  bottomPanel.hidden = openBottomPanel === null;
+  filesToggle.classList.toggle("active", openBottomPanel === "files");
+  outputToggle.classList.toggle("active", openBottomPanel === "output");
+}
+
+function toggleBottomPanel(kind: BottomPanelKind) {
+  openBottomPanel = openBottomPanel === kind ? null : kind;
+  updateBottomPanel();
+}
+
+filesToggle.addEventListener("click", () => toggleBottomPanel("files"));
+outputToggle.addEventListener("click", () => toggleBottomPanel("output"));
+
+// --- Render worker -----------------------------------------------------------
 
 // Note: a fresh worker (and thus a fresh Emscripten module) is created for
 // every render — an Emscripten module cannot be run twice (the reference
@@ -107,6 +227,7 @@ function renderModel(files: Record<string, string>, path: string): Promise<void>
     clearModel();
     logOutput.textContent = "";
     setStatus("Rendering...");
+    viewerEmpty.hidden = true;
 
     const w = spawnWorker();
     w.onmessage = (event) => {
@@ -115,7 +236,6 @@ function renderModel(files: Record<string, string>, path: string): Promise<void>
         appendLog(text, error);
       } else if (type === "done") {
         w.terminate();
-        viewerEmpty.hidden = true;
         showStl(stl);
         resolve();
       } else if (type === "error") {
@@ -150,7 +270,7 @@ async function runRender(files: Map<string, string>, path: string) {
   }
 }
 
-// --- Customizer ------------------------------------------------------------
+// --- Customizer ---------------------------------------------------------------
 
 /** Re-render the current model with the customizer's edited values. */
 function renderCustomized() {
@@ -160,54 +280,3 @@ function renderCustomized() {
   files.set(mainUrl, source);
   void runRender(files, mainPath);
 }
-
-/** Fetch the whole dependency tree, set up the customizer, and render. */
-async function loadAndRender(entryUrl: string) {
-  if (busy) return;
-  setBusy(true);
-  logOutput.textContent = "";
-  filesList.textContent = "";
-  clearModel();
-
-  try {
-    const files = await collectFiles(entryUrl);
-
-    loadedFiles = files;
-    mainUrl = entryUrl;
-    mainPath = virtualPathForUrl(entryUrl);
-
-    // Build the virtual filesystem layout: URL structure is preserved so
-    // relative imports resolve the same way they did on the remote server.
-    filesSection.hidden = false;
-    filesList.textContent = "";
-    for (const [url, content] of files) {
-      const li = document.createElement("li");
-      li.append(
-        virtualPathForUrl(url),
-        Object.assign(document.createElement("span"), {
-          className: "bytes",
-          textContent: `${content.length} bytes`,
-        }),
-      );
-      filesList.append(li);
-    }
-
-    // Only the directly downloaded (entry) file exposes parameters.
-    customizerModel = parseCustomizer(files.get(entryUrl)!);
-    panel?.destroy();
-    panel = mountCustomizer(customizerModel, customizeSection, renderCustomized);
-
-    await runRender(files, mainPath);
-  } catch (e) {
-    setStatus(
-      `${e instanceof Error ? e.message : String(e)} — the server must allow cross-origin requests (CORS).`,
-      true,
-    );
-    setBusy(false);
-  }
-}
-
-form.addEventListener("submit", (e) => {
-  e.preventDefault();
-  void loadAndRender(urlInput.value.trim());
-});
