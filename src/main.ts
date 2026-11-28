@@ -2,7 +2,13 @@ import "./style.css";
 import { scanImports, resolveImportPath, virtualPathForUrl } from "./deps";
 import { applyValues, parseCustomizer, type CustomizerModel } from "./customizer";
 import { mountCustomizer, type CustomizerPanel } from "./customizer-ui";
-import { clearModel as clearModel3d, showStl, setView, type ViewName } from "./viewer";
+import {
+  clearModel as clearModel3d,
+  showStl,
+  setView,
+  previewAvailable,
+  type ViewName,
+} from "./viewer";
 
 // --- Title bar / Load Model dialog -----------------------------------------
 
@@ -39,6 +45,11 @@ let currentStl: ArrayBuffer | null = null;
 let busy = false;
 /** In-flight model download; non-null only while the dialog is loading. */
 let loadAbort: AbortController | null = null;
+
+if (!previewAvailable) {
+  // The customizer and STL download keep working; only the preview is lost.
+  viewerEmpty.textContent = "Cannot preview model, download STL to view";
+}
 
 /** Fetch a text resource, failing with a helpful message on CORS or 404. */
 async function fetchText(url: string, signal?: AbortSignal): Promise<string> {
@@ -274,7 +285,9 @@ function renderModel(files: Record<string, string>, path: string): Promise<void>
         currentStl = stl;
         updateDownloadStlButton();
         showStl(stl);
-        viewerFooter.hidden = false;
+        viewerFooter.hidden = !previewAvailable;
+        // With no renderer there is no preview to show; keep the notice up.
+        if (!previewAvailable) viewerEmpty.hidden = false;
         resolve();
       } else if (type === "error") {
         w.terminate();

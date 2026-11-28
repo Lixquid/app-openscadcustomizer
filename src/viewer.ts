@@ -4,8 +4,28 @@ import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#viewer-canvas")!;
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+/**
+ * Whether the viewer is usable. False when the browser cannot provide a
+ * WebGL context, or when creating the renderer throws anyway (e.g. blocked
+ * GPU, a context that dies during setup).
+ */
+let createdRenderer: THREE.WebGLRenderer | null = null;
+try {
+  const probe = document.createElement("canvas");
+  if (probe.getContext("webgl2") ?? probe.getContext("webgl")) {
+    // A context being available doesn't guarantee the renderer can be
+    // constructed — this still fails on some blocked-GPU setups.
+    createdRenderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  }
+} catch {
+  createdRenderer = null;
+}
+export const previewAvailable = createdRenderer !== null;
+
+// Without a usable renderer there is nothing to render into — the rest of
+// the app (customizer, STL download) keeps working; viewer calls no-op.
+const renderer = createdRenderer;
+renderer?.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1f232b);
@@ -59,14 +79,14 @@ scene.add(modelGroup);
 function resize() {
   const width = canvas.clientWidth || 1;
   const height = canvas.clientHeight || 1;
-  renderer.setSize(width, height, false);
+  renderer?.setSize(width, height, false);
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(canvas);
 resize();
 
-renderer.setAnimationLoop(() => {
+renderer?.setAnimationLoop(() => {
   controls.update();
   renderer.render(scene, camera);
 });
