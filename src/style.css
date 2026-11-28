@@ -159,7 +159,9 @@ button.secondary:not(:disabled):hover,
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* Middle track is the draggable divider. JS overrides the fractions while
+     dragging. */
+  grid-template-columns: minmax(0, 1fr) 5px minmax(0, 1fr);
 }
 
 #customize-section {
@@ -171,9 +173,49 @@ button.secondary:not(:disabled):hover,
 #viewer-container {
   position: relative;
   min-height: 0;
-  border-left: 1px solid var(--border);
   background: var(--panel);
   overflow: hidden;
+}
+
+/* --- Workspace divider --------------------------------------------------- */
+
+#divider {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+/* Visual line centred in the hit area. */
+#divider::after {
+  content: "";
+  position: absolute;
+  inset: 0 2px;
+  background: var(--border);
+}
+
+#divider:hover::after,
+#divider.dragging::after {
+  background: var(--accent);
+}
+
+/* While dragging, widen the visual line and stop text selection everywhere. */
+#divider.dragging::after {
+  inset: 0 1px;
+}
+
+body.divider-dragging {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* With no customizer panel there is nothing to divide: collapse to a single
+   column and hide the handle. */
+#workspace:has(#customize-section[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#workspace:has(#customize-section[hidden]) #divider {
+  display: none;
 }
 
 #viewer-empty {
@@ -247,7 +289,8 @@ button.secondary:not(:disabled):hover,
   display: none;
 }
 
-/* Stack the two halves on narrow screens. */
+/* Stack the two halves on narrow screens; the vertical divider is hidden
+   (a horizontal one is not worth the complexity on a touch screen). */
 @media (max-width: 720px) {
   #workspace {
     grid-template-columns: minmax(0, 1fr);
@@ -256,6 +299,9 @@ button.secondary:not(:disabled):hover,
   #viewer-container {
     border-left: none;
     border-top: 1px solid var(--border);
+  }
+  #divider {
+    display: none;
   }
 }
 

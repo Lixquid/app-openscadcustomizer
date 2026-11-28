@@ -37,6 +37,8 @@ const filesSection = document.querySelector<HTMLElement>("#files-section")!;
 const filesList = document.querySelector<HTMLUListElement>("#files-list")!;
 const logSection = document.querySelector<HTMLElement>("#log-section")!;
 const logOutput = document.querySelector<HTMLPreElement>("#log-output")!;
+const workspace = document.querySelector<HTMLElement>("#workspace")!;
+const divider = document.querySelector<HTMLElement>("#divider")!;
 
 /** Fetched dependency tree of the current model (URL -> source text). */
 let loadedFiles: Map<string, string> | null = null;
@@ -238,6 +240,49 @@ async function applyModel(entryUrl: string, files: Map<string, string>) {
 
   await runRender(files, mainPath);
 }
+
+// --- Workspace divider (customizer | viewer split) ---------------------------
+
+/** Fraction of the workspace width taken by the customizer panel. */
+let splitFraction = 0.5;
+
+/** Fraction bounds so neither panel can be dragged fully out of view. */
+const MIN_SPLIT = 0.15;
+const MAX_SPLIT = 0.85;
+
+function applySplit() {
+  workspace.style.gridTemplateColumns =
+    `minmax(0, ${splitFraction}fr) 5px minmax(0, ${1 - splitFraction}fr)`;
+}
+
+divider.addEventListener("pointerdown", (event) => {
+  // The preview canvas sits right next to the divider; capturing the pointer
+  // here keeps the drag smooth even when the cursor races over the canvas.
+  divider.setPointerCapture(event.pointerId);
+  divider.classList.add("dragging");
+  document.body.classList.add("divider-dragging");
+  event.preventDefault();
+});
+
+divider.addEventListener("pointermove", (event) => {
+  if (!divider.hasPointerCapture(event.pointerId)) return;
+  const rect = workspace.getBoundingClientRect();
+  if (rect.width <= 0) return;
+  splitFraction = Math.min(MAX_SPLIT, Math.max(MIN_SPLIT, (event.clientX - rect.left) / rect.width));
+  applySplit();
+});
+
+function endDrag(event: PointerEvent) {
+  if (!divider.hasPointerCapture(event.pointerId)) return;
+  divider.releasePointerCapture(event.pointerId);
+}
+
+divider.addEventListener("pointerup", endDrag);
+divider.addEventListener("pointercancel", endDrag);
+divider.addEventListener("lostpointercapture", () => {
+  divider.classList.remove("dragging");
+  document.body.classList.remove("divider-dragging");
+});
 
 // --- Bottom panel toolbar ----------------------------------------------------
 
