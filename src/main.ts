@@ -1,15 +1,26 @@
 import "./style.css";
 import { scanImports, resolveImportPath, virtualPathForUrl } from "./deps";
+import { applyValues, parseCustomizer, type CustomizerModel } from "./customizer";
+import { mountCustomizer, type CustomizerPanel } from "./customizer-ui";
 import { clearModel, showStl } from "./viewer";
 
 const form = document.querySelector<HTMLFormElement>("#load-form")!;
 const urlInput = document.querySelector<HTMLInputElement>("#url-input")!;
 const renderButton = document.querySelector<HTMLButtonElement>("#render-button")!;
 const statusEl = document.querySelector<HTMLDivElement>("#status")!;
+const customizeSection = document.querySelector<HTMLElement>("#customize-section")!;
 const filesSection = document.querySelector<HTMLElement>("#files-section")!;
 const filesList = document.querySelector<HTMLUListElement>("#files-list")!;
 const logSection = document.querySelector<HTMLElement>("#log-section")!;
 const logOutput = document.querySelector<HTMLPreElement>("#log-output")!;
+
+/** Fetched dependency tree of the current model (URL -> source text). */
+let loadedFiles: Map<string, string> | null = null;
+let mainUrl: string | null = null;
+let mainPath: string | null = null;
+let customizerModel: CustomizerModel | null = null;
+let panel: CustomizerPanel | null = null;
+let busy = false;
 
 /** Fetch a text resource, failing with a helpful message on CORS or 404. */
 async function fetchText(url: string): Promise<string> {
@@ -64,28 +75,108 @@ function appendLog(text: string, isError = false) {
   logOutput.scrollTop = logOutput.scrollHeight;
 }
 
-/** Fetch the whole dependency tree and hand it to the render worker. */
+function setBusy(value: boolean) {
+  busy = value;
+  renderButton.disabled = value;
+  urlInput.disabled = value;
+  panel?.setBusy(value);
+}
+
+// --- Render worker ---------------------------------------------------------
+
+// Note: a fresh worker (and thus a fresh Emscripten module) is created for
+// every render — an Emscripten module cannot be run twice (the reference
+// OpenSCAD playground does the same). The browser caches the glue and wasm
+// binary, so each re-render only pays instantiation cost.
+
+function spawnWorker(): Worker {
+  return new Worker(new URL("./openscad-worker.ts", import.meta.url), {
+    type: "module",
+  });
+}
+
+/** Run a render in the worker, resolving when the STL is displayed. */
+function renderModel(files: Record<string, string>, path: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    clearModel();
+    logOutput.textContent = "";
+    setStatus("Rendering...");
+
+    const w = spawnWorker();
+    w.onmessage = (event) => {
+      const { type, text, error, stl, message } = event.data;
+      if (type === "log") {
+        appendLog(text, error);
+      } else if (type === "done") {
+        w.terminate();
+        showStl(stl);
+        resolve();
+      } else if (type === "error") {
+        w.terminate();
+        reject(new Error(message ?? "Render failed."));
+      }
+    };
+    w.onerror = (e) => {
+      w.terminate();
+      reject(new Error(e.message || "Worker error"));
+    };
+    w.postMessage({ type: "render", files, mainPath: path });
+  });
+}
+
+async function runRender(files: Map<string, string>, path: string) {
+  setBusy(true);
+  try {
+    // The worker expects virtual filesystem paths (e.g. /project/host/...),
+    // not URLs — map them over so `use`/`include` resolution works.
+    const mapped = new Map<string, string>(
+      [...files].map(([url, content]) => [virtualPathForUrl(url), content]),
+    );
+    await renderModel(Object.fromEntries(mapped), path);
+    setStatus(`Done — rendered ${path.split("/").pop()} from ${files.size} file(s).`);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    setStatus(message, true);
+    appendLog(message, true);
+  } finally {
+    setBusy(false);
+  }
+}
+
+// --- Customizer ------------------------------------------------------------
+
+/** Re-render the current model with the customizer's edited values. */
+function renderCustomized() {
+  if (!loadedFiles || !mainUrl || !mainPath || !customizerModel || !panel || busy) return;
+  const source = applyValues(loadedFiles.get(mainUrl)!, customizerModel.params, panel.getValues());
+  const files = new Map(loadedFiles);
+  files.set(mainUrl, source);
+  void runRender(files, mainPath);
+}
+
+/** Fetch the whole dependency tree, set up the customizer, and render. */
 async function loadAndRender(entryUrl: string) {
-  clearModel();
+  if (busy) return;
+  setBusy(true);
   logOutput.textContent = "";
   filesList.textContent = "";
-  renderButton.disabled = true;
-  urlInput.disabled = true;
+  clearModel();
 
-  let worker: Worker | null = null;
   try {
     const files = await collectFiles(entryUrl);
 
+    loadedFiles = files;
+    mainUrl = entryUrl;
+    mainPath = virtualPathForUrl(entryUrl);
+
     // Build the virtual filesystem layout: URL structure is preserved so
     // relative imports resolve the same way they did on the remote server.
-    const virtualFiles: Record<string, string> = {};
     filesSection.hidden = false;
+    filesList.textContent = "";
     for (const [url, content] of files) {
-      const path = virtualPathForUrl(url);
-      virtualFiles[path] = content;
       const li = document.createElement("li");
       li.append(
-        path,
+        virtualPathForUrl(url),
         Object.assign(document.createElement("span"), {
           className: "bytes",
           textContent: `${content.length} bytes`,
@@ -94,44 +185,22 @@ async function loadAndRender(entryUrl: string) {
       filesList.append(li);
     }
 
-    const mainPath = virtualPathForUrl(entryUrl);
-    setStatus("Rendering...");
+    // Only the directly downloaded (entry) file exposes parameters.
+    customizerModel = parseCustomizer(files.get(entryUrl)!);
+    panel?.destroy();
+    panel = mountCustomizer(customizerModel, customizeSection, renderCustomized);
 
-    worker = new Worker(new URL("./openscad-worker.ts", import.meta.url), {
-      type: "module",
-    });
-    worker.onerror = (e) => {
-      setStatus(`Worker error: ${e.message || "unknown error"}`, true);
-    };
-    worker.onmessage = (event) => {
-      const { type, text, error, stl, message } = event.data;
-      if (type === "log") {
-        appendLog(text, error);
-      } else if (type === "done") {
-        showStl(stl);
-        setStatus(`Done — rendered ${mainPath.split("/").pop()} from ${files.size} file(s).`);
-        renderButton.disabled = false;
-        urlInput.disabled = false;
-      } else if (type === "error") {
-        setStatus(message ?? "Render failed.", true);
-        appendLog(message ?? "Render failed.", true);
-        renderButton.disabled = false;
-        urlInput.disabled = false;
-      }
-    };
-    worker.postMessage({ type: "render", files: virtualFiles, mainPath });
+    await runRender(files, mainPath);
   } catch (e) {
     setStatus(
       `${e instanceof Error ? e.message : String(e)} — the server must allow cross-origin requests (CORS).`,
       true,
     );
-    renderButton.disabled = false;
-    urlInput.disabled = false;
-    worker?.terminate();
+    setBusy(false);
   }
 }
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
-  loadAndRender(urlInput.value.trim());
+  void loadAndRender(urlInput.value.trim());
 });

@@ -128,7 +128,8 @@ async function render(request: RenderRequest) {
   }
 
   // Return the underlying buffer (view of the wasm heap) for zero-copy transfer.
-  postMessage({ type: "done", stl: stl.buffer }, [stl.buffer]);
+  const buffer = stl.buffer as ArrayBuffer;
+  postMessage({ type: "done", stl: buffer }, [buffer]);
 }
 
 function describeError(e: unknown): string {
