@@ -8,6 +8,7 @@ import { clearModel as clearModel3d, showStl } from "./viewer";
 
 const loadDialog = document.querySelector<HTMLDialogElement>("#load-dialog")!;
 const openLoadButton = document.querySelector<HTMLButtonElement>("#open-load")!;
+const downloadStlButton = document.querySelector<HTMLButtonElement>("#download-stl")!;
 const loadForm = document.querySelector<HTMLFormElement>("#load-form")!;
 const urlInput = document.querySelector<HTMLInputElement>("#url-input")!;
 const confirmLoadButton = document.querySelector<HTMLButtonElement>("#confirm-load")!;
@@ -32,6 +33,8 @@ let mainUrl: string | null = null;
 let mainPath: string | null = null;
 let customizerModel: CustomizerModel | null = null;
 let panel: CustomizerPanel | null = null;
+/** STL of the most recently rendered model, or null when nothing is displayed. */
+let currentStl: ArrayBuffer | null = null;
 let busy = false;
 /** In-flight model download; non-null only while the dialog is loading. */
 let loadAbort: AbortController | null = null;
@@ -96,15 +99,38 @@ function appendLog(text: string, isError = false) {
 }
 
 function clearModel() {
+  currentStl = null;
   viewerEmpty.hidden = false;
   clearModel3d();
+  updateDownloadStlButton();
 }
 
 function setBusy(value: boolean) {
   busy = value;
   confirmLoadButton.disabled = value;
   panel?.setBusy(value);
+  updateDownloadStlButton();
 }
+
+/** The STL can only be downloaded while a rendered model is on screen. */
+function updateDownloadStlButton() {
+  downloadStlButton.disabled = currentStl === null || busy;
+}
+
+function downloadStl() {
+  if (!currentStl || !mainPath) return;
+  // Name the file after the entry .scad file, e.g. cable_clip.stl.
+  const filename = mainPath.split("/").pop()!.replace(/\.scad$/i, ".stl");
+  const blob = new Blob([currentStl], { type: "model/stl" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+downloadStlButton.addEventListener("click", downloadStl);
 
 // --- Load Model dialog -------------------------------------------------------
 
@@ -236,6 +262,8 @@ function renderModel(files: Record<string, string>, path: string): Promise<void>
         appendLog(text, error);
       } else if (type === "done") {
         w.terminate();
+        currentStl = stl;
+        updateDownloadStlButton();
         showStl(stl);
         resolve();
       } else if (type === "error") {

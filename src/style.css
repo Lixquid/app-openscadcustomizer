@@ -63,8 +63,28 @@ body {
 
 /* --- Shared button styling --------------------------------------------- */
 
-button.primary,
-#open-load {
+#titlebar-actions {
+  display: flex;
+  gap: 0.6rem;
+}
+
+/* Match the Reset button in the customizer panel header. */
+#download-stl {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+#download-stl:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+button.primary {
   padding: 0.4rem 1.1rem;
   border: none;
   border-radius: 8px;
@@ -75,8 +95,7 @@ button.primary,
   cursor: pointer;
 }
 
-button.primary:disabled,
-#open-load:disabled {
+button.primary:disabled {
   opacity: 0.6;
   cursor: wait;
 }
@@ -89,6 +108,27 @@ button.secondary {
   color: var(--text);
   font-size: 0.9rem;
   cursor: pointer;
+}
+
+/* --- Button hover states ------------------------------------------------ */
+
+/* Solid accent buttons brighten on hover. */
+button.primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 85%, #fff);
+}
+
+/* Outlined buttons get a subtle tint and a brighter border. */
+button.secondary:not(:disabled):hover,
+#download-stl:not(:disabled):hover,
+.customizer-header button:not(.primary):not(:disabled):hover,
+#toolbar button:not(:disabled):hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  border-color: color-mix(in srgb, var(--border) 50%, var(--text));
+}
+
+/* Inactive tabs highlight their label; active tabs keep their accent. */
+#customizer-tabs button:not(.active):not(:disabled):hover {
+  color: var(--text);
 }
 
 /* --- Status text (right-aligned in the footer toolbar) ------------------ */

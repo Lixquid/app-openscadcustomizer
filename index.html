@@ -9,7 +9,10 @@
     <div id="app">
       <header id="titlebar">
         <h1>OpenSCAD Preview</h1>
-        <button id="open-load" type="button">Load</button>
+        <div id="titlebar-actions">
+          <button id="download-stl" type="button" disabled title="Download the rendered model as STL">Download STL</button>
+          <button id="open-load" type="button" class="primary">Load</button>
+        </div>
       </header>
 
       <div id="workspace">
