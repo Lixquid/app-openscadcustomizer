@@ -197,6 +197,44 @@ button.secondary:not(:disabled):hover,
   touch-action: none;
 }
 
+/* --- Viewer footer toolbar (view presets) -------------------------------- */
+
+#viewer-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.4rem 0.9rem;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+#viewer-footer button {
+  padding: 0.3rem 1.2rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+#viewer-footer button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Explicitly defeat the `display: flex` above, which would otherwise
+   override the UA stylesheet's `[hidden] { display: none }` rule. */
+#viewer-footer[hidden] {
+  display: none;
+}
+
 /* Stack the two halves on narrow screens. */
 @media (max-width: 720px) {
   #workspace {

@@ -16,6 +16,37 @@ camera.position.set(150, 120, 150);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 
+/** Center and camera distance of the current framing, used by view presets. */
+const viewCenter = new THREE.Vector3();
+let viewDistance = 300;
+
+/** Named camera presets. Each is the direction the camera sits in. */
+export type ViewName =
+  | "reset"
+  | "top"
+  | "bottom"
+  | "left"
+  | "right"
+  | "front"
+  | "back";
+
+const VIEW_DIRECTIONS: Record<ViewName, THREE.Vector3> = {
+  reset: new THREE.Vector3(1, 0.8, 1).normalize(),
+  top: new THREE.Vector3(0, 1, 0),
+  bottom: new THREE.Vector3(0, -1, 0),
+  left: new THREE.Vector3(-1, 0, 0),
+  right: new THREE.Vector3(1, 0, 0),
+  front: new THREE.Vector3(0, 0, 1),
+  back: new THREE.Vector3(0, 0, -1),
+};
+
+/** Snap the camera to a named view (or the default reset framing). */
+export function setView(view: ViewName) {
+  controls.target.copy(viewCenter);
+  camera.position.copy(viewCenter).addScaledVector(VIEW_DIRECTIONS[view], viewDistance);
+  controls.update();
+}
+
 scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 2.2));
 
 const sun = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -59,6 +90,10 @@ function frameModel(bbox: THREE.Box3) {
   camera.far = distance * 10;
   camera.updateProjectionMatrix();
   controls.update();
+
+  // Remember the framing so view presets can be applied later.
+  viewCenter.copy(center);
+  viewDistance = distance;
 
   // Scale the grid helper to the model.
   const grid = new THREE.GridHelper(

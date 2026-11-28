@@ -2,7 +2,7 @@ import "./style.css";
 import { scanImports, resolveImportPath, virtualPathForUrl } from "./deps";
 import { applyValues, parseCustomizer, type CustomizerModel } from "./customizer";
 import { mountCustomizer, type CustomizerPanel } from "./customizer-ui";
-import { clearModel as clearModel3d, showStl } from "./viewer";
+import { clearModel as clearModel3d, showStl, setView, type ViewName } from "./viewer";
 
 // --- Title bar / Load Model dialog -----------------------------------------
 
@@ -19,6 +19,7 @@ const loadProgress = document.querySelector<HTMLParagraphElement>("#load-progres
 const statusEl = document.querySelector<HTMLDivElement>("#status")!;
 const customizeSection = document.querySelector<HTMLElement>("#customize-section")!;
 const viewerEmpty = document.querySelector<HTMLElement>("#viewer-empty")!;
+const viewerFooter = document.querySelector<HTMLElement>("#viewer-footer")!;
 const bottomPanel = document.querySelector<HTMLElement>("#bottom-panel")!;
 const filesToggle = document.querySelector<HTMLButtonElement>("#files-toggle")!;
 const outputToggle = document.querySelector<HTMLButtonElement>("#output-toggle")!;
@@ -101,6 +102,7 @@ function appendLog(text: string, isError = false) {
 function clearModel() {
   currentStl = null;
   viewerEmpty.hidden = false;
+  viewerFooter.hidden = true;
   clearModel3d();
   updateDownloadStlButton();
 }
@@ -234,6 +236,12 @@ function toggleBottomPanel(kind: BottomPanelKind) {
 filesToggle.addEventListener("click", () => toggleBottomPanel("files"));
 outputToggle.addEventListener("click", () => toggleBottomPanel("output"));
 
+// --- Viewer footer toolbar ---------------------------------------------------
+
+for (const button of document.querySelectorAll<HTMLButtonElement>("#viewer-footer button[data-view]")) {
+  button.addEventListener("click", () => setView(button.dataset.view as ViewName));
+}
+
 // --- Render worker -----------------------------------------------------------
 
 // Note: a fresh worker (and thus a fresh Emscripten module) is created for
@@ -254,6 +262,7 @@ function renderModel(files: Record<string, string>, path: string): Promise<void>
     logOutput.textContent = "";
     setStatus("Rendering...");
     viewerEmpty.hidden = true;
+    viewerFooter.hidden = true;
 
     const w = spawnWorker();
     w.onmessage = (event) => {
@@ -265,6 +274,7 @@ function renderModel(files: Record<string, string>, path: string): Promise<void>
         currentStl = stl;
         updateDownloadStlButton();
         showStl(stl);
+        viewerFooter.hidden = false;
         resolve();
       } else if (type === "error") {
         w.terminate();
