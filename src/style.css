@@ -68,8 +68,11 @@ body {
   gap: 0.6rem;
 }
 
-/* Match the Reset button in the customizer panel header. */
-#download-stl {
+/* Outlined header buttons (match the Reset button in the customizer panel
+ * header); Download STL takes over as the header's primary action once a
+ * model is loaded. */
+#open-load:not(.primary),
+#download-stl:not(.primary) {
   padding: 0.4rem 0.9rem;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -119,7 +122,8 @@ button.primary:not(:disabled):hover {
 
 /* Outlined buttons get a subtle tint and a brighter border. */
 button.secondary:not(:disabled):hover,
-#download-stl:not(:disabled):hover,
+#open-load:not(.primary):not(:disabled):hover,
+#download-stl:not(.primary):not(:disabled):hover,
 .customizer-header button:not(.primary):not(:disabled):hover,
 #toolbar button:not(:disabled):hover {
   background: color-mix(in srgb, var(--text) 8%, transparent);

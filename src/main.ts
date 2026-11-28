@@ -127,7 +127,12 @@ function setBusy(value: boolean) {
 
 /** The STL can only be downloaded while a rendered model is on screen. */
 function updateDownloadStlButton() {
-  downloadStlButton.disabled = currentStl === null || busy;
+  const hasModel = currentStl !== null;
+  downloadStlButton.disabled = !hasModel || busy;
+  // The header's primary action follows the loaded model: Load before one is
+  // loaded, Download STL once it is on screen.
+  downloadStlButton.classList.toggle("primary", hasModel);
+  openLoadButton.classList.toggle("primary", !hasModel);
 }
 
 function downloadStl() {
