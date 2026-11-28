@@ -19,6 +19,7 @@ const loadDialog = document.querySelector<HTMLDialogElement>("#load-dialog")!;
 const openLoadButton = document.querySelector<HTMLButtonElement>("#open-load")!;
 const downloadStlButton = document.querySelector<HTMLButtonElement>("#download-stl")!;
 const loadForm = document.querySelector<HTMLFormElement>("#load-form")!;
+const cancelLoadButton = document.querySelector<HTMLButtonElement>("#cancel-load")!;
 const urlInput = document.querySelector<HTMLInputElement>("#url-input")!;
 const confirmLoadButton = document.querySelector<HTMLButtonElement>("#confirm-load")!;
 const loadProgress = document.querySelector<HTMLParagraphElement>("#load-progress")!;
@@ -159,6 +160,10 @@ openLoadButton.addEventListener("click", () => {
   loadProgress.hidden = true;
   loadProgress.classList.remove("error");
   loadDialog.showModal();
+});
+
+cancelLoadButton.addEventListener("click", () => {
+  loadDialog.close();
 });
 
 // Closing the dialog (Cancel button or Esc) while a download is running
