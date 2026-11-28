@@ -1,7 +1,7 @@
 /**
  * Customizer panel UI: builds the parameter form from a parsed
  * CustomizerModel, groups parameters into tabs, and exposes the edited
- * values. Nothing here triggers a render — the explicit Render button does.
+ * values. Nothing here triggers a render — the explicit Apply button does.
  */
 
 import type { CustomizerModel, DropdownOption, Param, ParamValue } from "./customizer";
@@ -36,8 +36,26 @@ export function mountCustomizer(
 
   const values: Record<string, ParamValue> = {};
   for (const p of params) values[p.name] = p.defaultValue;
+  const defaults: Record<string, ParamValue> = { ...values };
 
   const widgetEls = new Map<Param, WidgetElement>();
+
+  // The Apply button is only enabled while any value differs from its default.
+  let dirty = false;
+  let busy = false;
+  const isDirty = () =>
+    params.some((p) => {
+      const v = values[p.name];
+      const d = defaults[p.name];
+      if (Array.isArray(v) && Array.isArray(d))
+        return v.length !== d.length || v.some((x, i) => x !== d[i]);
+      return v !== d;
+    });
+  const updateApplyButton = () => {
+    dirty = isDirty();
+    renderButton.disabled = busy || !dirty;
+    renderButton.title = dirty ? "Apply changes" : "No changes to apply";
+  };
 
   // --- Header -------------------------------------------------------------
   const header = document.createElement("div");
@@ -55,8 +73,15 @@ export function mountCustomizer(
   const renderButton = document.createElement("button");
   renderButton.type = "button";
   renderButton.classList.add("primary");
-  renderButton.textContent = "Render";
-  renderButton.addEventListener("click", onRender);
+  renderButton.textContent = "Apply";
+  renderButton.disabled = true;
+  renderButton.addEventListener("click", () => {
+    // Treat the current values as the new baseline right away, so the
+    // button disables immediately until another field is changed.
+    for (const p of params) defaults[p.name] = values[p.name];
+    updateApplyButton();
+    onRender();
+  });
   header.append(renderButton);
 
   container.append(header);
@@ -138,10 +163,12 @@ export function mountCustomizer(
       const v = clampSlider(parsed);
       values[param.name] = v;
       sync();
+      updateApplyButton();
     });
     slider?.addEventListener("input", () => {
       values[param.name] = parseFloat(slider!.value);
       input.value = slider!.value;
+      updateApplyButton();
     });
 
     const sync = syncNumber(param, input, slider);
@@ -161,7 +188,10 @@ export function mountCustomizer(
     }
     select.addEventListener("change", () => {
       const opt = options.find((o) => String(o.value) === select.value);
-      if (opt) values[param.name] = opt.value;
+      if (opt) {
+        values[param.name] = opt.value;
+        updateApplyButton();
+      }
     });
     return {
       el: select,
@@ -180,6 +210,7 @@ export function mountCustomizer(
     if (w.maxLength) input.maxLength = w.maxLength;
     input.addEventListener("change", () => {
       values[param.name] = input.value;
+      updateApplyButton();
     });
     return {
       el: input,
@@ -195,6 +226,7 @@ export function mountCustomizer(
     input.type = "checkbox";
     input.addEventListener("change", () => {
       values[param.name] = input.checked;
+      updateApplyButton();
     });
     return {
       el: input,
@@ -224,6 +256,7 @@ export function mountCustomizer(
         }
         next[i] = parsed;
         values[param.name] = next;
+        updateApplyButton();
       });
       inputs.push(input);
       wrapper.append(input);
@@ -302,6 +335,7 @@ export function mountCustomizer(
   resetButton.addEventListener("click", () => {
     for (const p of params) values[p.name] = p.defaultValue;
     for (const we of widgetEls.values()) we.sync();
+    updateApplyButton();
   });
 
   tabButtons.get(activeTab)?.classList.add("active");
@@ -309,8 +343,9 @@ export function mountCustomizer(
 
   return {
     getValues: () => ({ ...values }),
-    setBusy(busy: boolean) {
-      renderButton.disabled = busy;
+    setBusy(newBusy: boolean) {
+      busy = newBusy;
+      renderButton.disabled = busy || !dirty;
       resetButton.disabled = busy;
     },
     destroy() {

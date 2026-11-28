@@ -390,6 +390,15 @@ button.secondary:not(:disabled):hover,
   cursor: wait;
 }
 
+/* Apply button when there are no changes to apply: greyed out. */
+.customizer-header button.primary:disabled {
+  background: var(--muted);
+  border-color: var(--muted);
+  color: color-mix(in srgb, var(--muted) 40%, #fff);
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
 #customizer-tabs {
   display: flex;
   gap: 0.25rem;
