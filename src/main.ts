@@ -355,3 +355,26 @@ function renderCustomized() {
   files.set(mainUrl, source);
   void runRender(files, mainPath);
 }
+
+// --- Autoload from anchor -----------------------------------------------------
+
+// Support linking directly to a model, e.g.
+//   openscadpreview.com#https://raw.githubusercontent.com/Lixquid/3d-models/...
+// If the anchor holds a URL, the Load dialog opens immediately with the input
+// pre-filled. URLs on raw.githubusercontent.com also start loading right
+// away, so shared links render without any interaction.
+const hashUrl = window.location.hash.slice(1).trim();
+if (hashUrl !== "") {
+  try {
+    const url = new URL(hashUrl);
+    if (url.protocol === "http:" || url.protocol === "https:") {
+      urlInput.value = url.toString();
+      loadDialog.showModal();
+      if (url.hostname === "raw.githubusercontent.com") {
+        void startLoad(url.toString());
+      }
+    }
+  } catch {
+    // The anchor is not a valid absolute URL; ignore it.
+  }
+}
