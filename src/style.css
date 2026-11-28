@@ -113,12 +113,17 @@ h2 {
   display: grid;
   place-items: center;
   color: var(--muted);
+  /* Never intercept pointer input — the 3D canvas underneath must stay
+     draggable even while the placeholder is visible. */
+  pointer-events: none;
 }
 
 #viewer-canvas {
   display: block;
   width: 100%;
   height: 100%;
+  /* Let OrbitControls receive touch gestures (pinch-zoom etc.). */
+  touch-action: none;
 }
 
 #files-list {

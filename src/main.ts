@@ -2,7 +2,7 @@ import "./style.css";
 import { scanImports, resolveImportPath, virtualPathForUrl } from "./deps";
 import { applyValues, parseCustomizer, type CustomizerModel } from "./customizer";
 import { mountCustomizer, type CustomizerPanel } from "./customizer-ui";
-import { clearModel, showStl } from "./viewer";
+import { clearModel as clearModel3d, showStl } from "./viewer";
 
 const form = document.querySelector<HTMLFormElement>("#load-form")!;
 const urlInput = document.querySelector<HTMLInputElement>("#url-input")!;
@@ -13,6 +13,7 @@ const filesSection = document.querySelector<HTMLElement>("#files-section")!;
 const filesList = document.querySelector<HTMLUListElement>("#files-list")!;
 const logSection = document.querySelector<HTMLElement>("#log-section")!;
 const logOutput = document.querySelector<HTMLPreElement>("#log-output")!;
+const viewerEmpty = document.querySelector<HTMLElement>("#viewer-empty")!;
 
 /** Fetched dependency tree of the current model (URL -> source text). */
 let loadedFiles: Map<string, string> | null = null;
@@ -75,6 +76,11 @@ function appendLog(text: string, isError = false) {
   logOutput.scrollTop = logOutput.scrollHeight;
 }
 
+function clearModel() {
+  viewerEmpty.hidden = false;
+  clearModel3d();
+}
+
 function setBusy(value: boolean) {
   busy = value;
   renderButton.disabled = value;
@@ -109,6 +115,7 @@ function renderModel(files: Record<string, string>, path: string): Promise<void>
         appendLog(text, error);
       } else if (type === "done") {
         w.terminate();
+        viewerEmpty.hidden = true;
         showStl(stl);
         resolve();
       } else if (type === "error") {
