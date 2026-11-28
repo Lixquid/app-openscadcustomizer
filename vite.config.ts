@@ -1,0 +1,12 @@
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  server: {
+    port: 8080,
+    strictPort: true,
+    allowedHosts: true
+  },
+  worker: {
+    format: "es",
+  },
+});

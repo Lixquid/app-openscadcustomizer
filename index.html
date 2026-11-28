@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenSCAD Preview</title>
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <h1>OpenSCAD Preview</h1>
+        <p class="subtitle">Load a <code>.scad</code> file by URL, resolve its dependencies, and render it in your browser.</p>
+      </header>
+
+      <form id="load-form">
+        <input
+          id="url-input"
+          type="url"
+          placeholder="https://example.com/model.scad"
+          value="https://raw.githubusercontent.com/Lixquid/3d-models/refs/heads/master/other/cable_clip.scad"
+          required
+        />
+        <button id="render-button" type="submit">Load &amp; Render</button>
+      </form>
+
+      <div id="status" class="status" hidden></div>
+
+      <main id="viewer-container">
+        <div id="viewer-empty">Enter a URL above to preview a model.</div>
+        <canvas id="viewer-canvas"></canvas>
+      </main>
+
+      <section id="files-section" hidden>
+        <h2>Fetched files</h2>
+        <ul id="files-list"></ul>
+      </section>
+
+      <section id="log-section" hidden>
+        <h2>OpenSCAD output</h2>
+        <pre id="log-output"></pre>
+      </section>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
