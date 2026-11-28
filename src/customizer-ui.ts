@@ -301,7 +301,9 @@ export function mountCustomizer(
 
     const label = document.createElement("label");
     label.className = "param-label";
-    label.textContent = param.name;
+    // Format names like OpenSCAD does: collapse underscore runs into spaces
+    // (see ParameterVirtualWidget.cc setDescription).
+    label.textContent = param.name.replace(/_+/g, " ");
 
     const isCheckbox = el instanceof HTMLInputElement && el.type === "checkbox";
     if (isCheckbox) {
