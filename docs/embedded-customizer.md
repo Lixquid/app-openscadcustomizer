@@ -1,6 +1,6 @@
 # Embedded Customizer Protocol
 
-Status: specification (not yet implemented)
+Status: implemented (see `src/embedded-customizer.ts`)
 
 This document specifies an embedded, comment-based protocol that extends the
 OpenSCAD customizer syntax with features base OpenSCAD does not support:

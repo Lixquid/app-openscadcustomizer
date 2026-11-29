@@ -5,6 +5,7 @@
  */
 
 import type { CustomizerModel, DropdownOption, Param, ParamValue } from "./customizer";
+import type { EmbeddedCustomizer, NormalizedPreset } from "./embedded-customizer";
 
 export interface CustomizerPanel {
   /** Current edited values, keyed by parameter name. */
@@ -25,10 +26,13 @@ export function mountCustomizer(
   model: CustomizerModel,
   container: HTMLElement,
   onRender: () => void,
+  embedded?: EmbeddedCustomizer,
 ): CustomizerPanel | null {
   container.textContent = "";
   const params = model.params.filter((p) => !p.hidden);
-  if (params.length === 0) {
+  const warnings = embedded?.warnings ?? [];
+  // With neither parameters nor warnings to show, the panel stays hidden.
+  if (params.length === 0 && warnings.length === 0) {
     container.hidden = true;
     return null;
   }
@@ -43,6 +47,8 @@ export function mountCustomizer(
   // The Apply button is only enabled while any value differs from its default.
   let dirty = false;
   let busy = false;
+  // Present when the model embeds a customizer block with presets.
+  let presetSelect: HTMLSelectElement | null = null;
   const isDirty = () =>
     params.some((p) => {
       const v = values[p.name];
@@ -57,12 +63,28 @@ export function mountCustomizer(
     renderButton.title = dirty ? "Apply changes" : "No changes to apply";
   };
 
+  /**
+   * Load a preset's values into the form and apply them — the same code path
+   * as the Apply button: the loaded values become the new baseline.
+   * Values for hidden parameters are recorded in the preset but ignored here,
+   * mirroring OpenSCAD's "stored but not retrieved" semantics.
+   */
+  function applyPreset(preset: NormalizedPreset) {
+    for (const p of params) {
+      if (Object.hasOwn(preset.values, p.name)) values[p.name] = preset.values[p.name];
+    }
+    for (const we of widgetEls.values()) we.sync();
+    for (const p of params) defaults[p.name] = values[p.name];
+    updateApplyButton();
+    onRender();
+  }
+
   // --- Header -------------------------------------------------------------
   const header = document.createElement("div");
   header.className = "customizer-header";
 
   const title = document.createElement("h2");
-  title.textContent = "Customize";
+  title.textContent = embedded?.metadata?.title ?? "Customize";
   header.append(title);
 
   const resetButton = document.createElement("button");
@@ -85,6 +107,66 @@ export function mountCustomizer(
   header.append(renderButton);
 
   container.append(header);
+
+  // --- Embedded customizer extras (metadata, warnings, presets) ------------
+  const meta = embedded?.metadata;
+  if (meta?.description || meta?.author || meta?.license) {
+    const metaEl = document.createElement("div");
+    metaEl.className = "customizer-meta";
+    if (meta.description) {
+      const desc = document.createElement("p");
+      desc.className = "customizer-description";
+      desc.textContent = meta.description;
+      metaEl.append(desc);
+    }
+    if (meta.author || meta.license) {
+      const byline = document.createElement("p");
+      byline.className = "customizer-byline";
+      byline.textContent = [meta.author, meta.license].filter(Boolean).join(" · ");
+      metaEl.append(byline);
+    }
+    container.append(metaEl);
+  }
+
+  if (warnings.length > 0) {
+    const box = document.createElement("div");
+    box.className = "customizer-warnings";
+    for (const warning of warnings) {
+      const line = document.createElement("div");
+      line.textContent = warning;
+      box.append(line);
+    }
+    container.append(box);
+  }
+
+  const presets = embedded?.presets ?? [];
+  if (presets.length > 0) {
+    const row = document.createElement("div");
+    row.className = "customizer-presets";
+    const label = document.createElement("label");
+    label.textContent = "Preset";
+    label.htmlFor = "customizer-preset";
+    row.append(label);
+    const select = document.createElement("select");
+    select.id = "customizer-preset";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Select a preset…";
+    select.append(placeholder);
+    for (const preset of presets) {
+      const option = document.createElement("option");
+      option.value = preset.name;
+      option.textContent = preset.name;
+      select.append(option);
+    }
+    select.addEventListener("change", () => {
+      const preset = presets.find((p) => p.name === select.value);
+      if (preset) applyPreset(preset);
+    });
+    row.append(select);
+    container.append(row);
+    presetSelect = select;
+  }
 
   // --- Tabs ---------------------------------------------------------------
   // Global parameters are shown on every tab, above the tab's own parameters.
@@ -171,6 +253,16 @@ export function mountCustomizer(
       updateApplyButton();
     });
 
+    // Optional display unit from the embedded customizer block (cosmetic
+    // only — it never affects the value).
+    if (param.unit) {
+      const unit = document.createElement("span");
+      unit.className = "param-unit";
+      unit.textContent = param.unit;
+      unit.title = param.unit;
+      wrapper.append(unit);
+    }
+
     const sync = syncNumber(param, input, slider);
     sync();
     return { el: wrapper, sync };
@@ -244,6 +336,7 @@ export function mountCustomizer(
     for (let i = 0; i < (values[param.name] as number[]).length; i++) {
       const input = document.createElement("input");
       input.type = "number";
+      input.value = String((values[param.name] as number[])[i]);
       input.step = String(w.steps[i] ?? 1);
       if (w.min !== undefined) input.min = String(w.min);
       if (w.max !== undefined) input.max = String(w.max);
@@ -275,9 +368,10 @@ export function mountCustomizer(
     let we = widgetEls.get(param);
     if (!we) {
       switch (param.type) {
-        case "number":
+        case "number": {
           we = buildNumber(param);
           break;
+        }
         case "string":
           we = buildString(param);
           break;
@@ -349,6 +443,7 @@ export function mountCustomizer(
       busy = newBusy;
       renderButton.disabled = busy || !dirty;
       resetButton.disabled = busy;
+      if (presetSelect) presetSelect.disabled = busy;
     },
     destroy() {
       container.textContent = "";

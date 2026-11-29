@@ -7,6 +7,7 @@
   --muted: #9aa4b2;
   --accent: #4c8dff;
   --error: #ff6b6b;
+  --warning: #ffcc4d;
 }
 
 * {
@@ -347,6 +348,13 @@ body.divider-dragging {
   cursor: pointer;
 }
 
+/* Warning count badge on the Output pane toggle. */
+.warning-badge {
+  margin-left: 0.5em;
+  color: var(--warning);
+  font-weight: 600;
+}
+
 #toolbar button.active {
   border-color: var(--accent);
   color: var(--accent);
@@ -384,6 +392,10 @@ body.divider-dragging {
   font-size: 0.8rem;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+#log-output .warning {
+  color: var(--warning);
 }
 
 /* --- Load Model dialog --------------------------------------------------- */
@@ -495,6 +507,60 @@ body.divider-dragging {
   cursor: not-allowed;
 }
 
+/* --- Embedded customizer block (metadata, warnings, presets) ------------ */
+
+.customizer-meta {
+  margin-top: 0.4rem;
+}
+
+.customizer-description {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.customizer-byline {
+  margin: 0.1rem 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.customizer-warnings {
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid color-mix(in srgb, #e6b455 45%, var(--border));
+  border-radius: 6px;
+  background: color-mix(in srgb, #e6b455 8%, transparent);
+  color: #e6b455;
+  font-size: 0.8rem;
+}
+
+.customizer-presets {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.customizer-presets label {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.customizer-presets select {
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.9rem;
+  width: min(100%, 18rem);
+}
+
+.customizer-presets select:disabled {
+  opacity: 0.6;
+}
+
 #customizer-tabs {
   display: flex;
   gap: 0.25rem;
@@ -578,6 +644,12 @@ body.divider-dragging {
 .param-slider input[type="range"] {
   flex: 1;
   accent-color: var(--accent);
+}
+
+/* Display unit from the embedded customizer block, after the number input. */
+.param-unit {
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .param-vector {

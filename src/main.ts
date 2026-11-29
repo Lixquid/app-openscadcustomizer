@@ -1,6 +1,7 @@
 import "./style.css";
 import { scanImports, resolveImportPath, virtualPathForUrl } from "./deps";
 import { applyValues, parseCustomizer, type CustomizerModel } from "./customizer";
+import { applyEmbeddedCustomizer } from "./embedded-customizer";
 import { mountCustomizer, type CustomizerPanel } from "./customizer-ui";
 import {
   clearModel as clearModel3d,
@@ -33,6 +34,8 @@ const viewerFooter = document.querySelector<HTMLElement>("#viewer-footer")!;
 const bottomPanel = document.querySelector<HTMLElement>("#bottom-panel")!;
 const filesToggle = document.querySelector<HTMLButtonElement>("#files-toggle")!;
 const outputToggle = document.querySelector<HTMLButtonElement>("#output-toggle")!;
+const outputWarningsBadge = document.querySelector<HTMLElement>("#output-warnings")!;
+const outputWarningsCount = document.querySelector<HTMLElement>("#output-warning-count")!;
 const filesSection = document.querySelector<HTMLElement>("#files-section")!;
 const filesList = document.querySelector<HTMLUListElement>("#files-list")!;
 const logSection = document.querySelector<HTMLElement>("#log-section")!;
@@ -108,12 +111,30 @@ function setStatus(text: string, isError = false) {
   statusEl.classList.toggle("error", isError);
 }
 
-function appendLog(text: string, isError = false) {
+function appendLog(text: string, isError = false, isWarning = false) {
   const line = document.createElement("span");
-  line.textContent = text + "\n";
+  line.textContent = isWarning ? `⚠ ${text}\n` : text + "\n";
   if (isError) line.style.color = "var(--error)";
+  if (isWarning) line.classList.add("warning");
   logOutput.appendChild(line);
   logOutput.scrollTop = logOutput.scrollHeight;
+}
+
+/** Warnings from the current model's embedded customizer block. */
+let customizerWarnings: string[] = [];
+
+/** Show the warning count on the Output pane toggle button. */
+function updateOutputWarningsBadge() {
+  outputWarningsBadge.hidden = customizerWarnings.length === 0;
+  outputWarningsCount.textContent = String(customizerWarnings.length);
+}
+
+/** (Re-)append the embedded customizer warnings to the output log. */
+function logCustomizerWarnings() {
+  for (const warning of customizerWarnings) {
+    // The warnings already start with "embedded customizer: ...".
+    appendLog(warning, false, true);
+  }
 }
 
 function clearModel() {
@@ -235,8 +256,16 @@ async function applyModel(entryUrl: string, files: Map<string, string>) {
 
   // Only the directly downloaded (entry) file exposes parameters.
   customizerModel = parseCustomizer(files.get(entryUrl)!);
+  // The embedded customizer block refines the base parse (units, ranges,
+  // defaults) and provides presets + metadata; failures are warnings only.
+  // Surface the warnings in the output log too, so they remain visible even
+  // when the customizer panel itself stays hidden.
+  const embedded = applyEmbeddedCustomizer(files.get(entryUrl)!, customizerModel);
+  customizerWarnings = embedded.warnings;
+  updateOutputWarningsBadge();
+  logCustomizerWarnings();
   panel?.destroy();
-  panel = mountCustomizer(customizerModel, customizeSection, renderCustomized);
+  panel = mountCustomizer(customizerModel, customizeSection, renderCustomized, embedded);
 
   await runRender(files, mainPath);
 }
@@ -345,6 +374,8 @@ function renderModel(files: Record<string, string>, path: string): Promise<void>
   return new Promise((resolve, reject) => {
     clearModel();
     logOutput.textContent = "";
+    // Customizer warnings are kept across renders; put them back on top.
+    logCustomizerWarnings();
     setStatus("Rendering...");
     viewerEmpty.hidden = true;
     viewerFooter.hidden = true;

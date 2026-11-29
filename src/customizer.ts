@@ -45,8 +45,10 @@ export interface Param {
   tab: string;
   /** Global parameters are shown on every tab. */
   isGlobal: boolean;
-  /** Hidden parameters are never displayed (/* [Hidden] *​/ section). */
+  /** Hidden parameters are never displayed (see the [Hidden] tab comment). */
   hidden: boolean;
+  /** Optional display unit from the embedded customizer block; cosmetic only. */
+  unit?: string;
   defaultValue: ParamValue;
   /** Byte offsets of the default value literal in the source text. */
   valueStart: number;
@@ -282,7 +284,7 @@ interface ParsedLiteral {
 }
 
 /** Parse a simple literal: number, string, boolean, or list of <=4 numbers. */
-function parseLiteral(text: string): ParsedLiteral | null {
+export function parseLiteral(text: string): ParsedLiteral | null {
   const t = text.trim();
   if (t === "true") return { type: "bool", value: true };
   if (t === "false") return { type: "bool", value: false };
