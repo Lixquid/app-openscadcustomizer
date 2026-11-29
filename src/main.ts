@@ -36,6 +36,8 @@ const filesToggle = document.querySelector<HTMLButtonElement>("#files-toggle")!;
 const outputToggle = document.querySelector<HTMLButtonElement>("#output-toggle")!;
 const outputWarningsBadge = document.querySelector<HTMLElement>("#output-warnings")!;
 const outputWarningsCount = document.querySelector<HTMLElement>("#output-warning-count")!;
+const outputErrorsBadge = document.querySelector<HTMLElement>("#output-errors")!;
+const outputErrorsCount = document.querySelector<HTMLElement>("#output-error-count")!;
 const filesSection = document.querySelector<HTMLElement>("#files-section")!;
 const filesList = document.querySelector<HTMLUListElement>("#files-list")!;
 const logSection = document.querySelector<HTMLElement>("#log-section")!;
@@ -117,6 +119,10 @@ function appendLog(text: string, isError = false, isWarning = false) {
   if (isError) line.style.color = "var(--error)";
   if (isWarning) line.classList.add("warning");
   logOutput.appendChild(line);
+  if (isError) {
+    loggedErrors++;
+    updateOutputErrorsBadge();
+  }
   logOutput.scrollTop = logOutput.scrollHeight;
 }
 
@@ -127,6 +133,15 @@ let customizerWarnings: string[] = [];
 function updateOutputWarningsBadge() {
   outputWarningsBadge.hidden = customizerWarnings.length === 0;
   outputWarningsCount.textContent = String(customizerWarnings.length);
+}
+
+/** Errors logged for the current model. */
+let loggedErrors = 0;
+
+/** Show the error count on the Output pane toggle button. */
+function updateOutputErrorsBadge() {
+  outputErrorsBadge.hidden = loggedErrors === 0;
+  outputErrorsCount.textContent = String(loggedErrors);
 }
 
 /** (Re-)append the embedded customizer warnings to the output log. */
@@ -241,6 +256,8 @@ async function applyModel(entryUrl: string, files: Map<string, string>) {
 
   // Reset the output panes for the new model.
   logOutput.textContent = "";
+  loggedErrors = 0;
+  updateOutputErrorsBadge();
   filesList.textContent = "";
   for (const [url, content] of files) {
     const li = document.createElement("li");
@@ -374,6 +391,8 @@ function renderModel(files: Record<string, string>, path: string): Promise<void>
   return new Promise((resolve, reject) => {
     clearModel();
     logOutput.textContent = "";
+    loggedErrors = 0;
+    updateOutputErrorsBadge();
     // Customizer warnings are kept across renders; put them back on top.
     logCustomizerWarnings();
     setStatus("Rendering...");
@@ -382,9 +401,9 @@ function renderModel(files: Record<string, string>, path: string): Promise<void>
 
     const w = spawnWorker();
     w.onmessage = (event) => {
-      const { type, text, error, stl, message } = event.data;
+      const { type, text, error, warning, stl, message } = event.data;
       if (type === "log") {
-        appendLog(text, error);
+        appendLog(text, error, warning);
       } else if (type === "done") {
         w.terminate();
         currentStl = stl;

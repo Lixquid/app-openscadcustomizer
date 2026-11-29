@@ -355,6 +355,13 @@ body.divider-dragging {
   font-weight: 600;
 }
 
+/* Error count badge on the Output pane toggle. */
+.error-badge {
+  margin-left: 0.5em;
+  color: var(--error);
+  font-weight: 600;
+}
+
 #toolbar button.active {
   border-color: var(--accent);
   color: var(--accent);
@@ -507,7 +514,7 @@ body.divider-dragging {
   cursor: not-allowed;
 }
 
-/* --- Embedded customizer block (metadata, warnings, presets) ------------ */
+/* --- Embedded customizer block (metadata, presets) ---------------------- */
 
 .customizer-meta {
   margin-top: 0.4rem;
@@ -522,16 +529,6 @@ body.divider-dragging {
 .customizer-byline {
   margin: 0.1rem 0 0;
   color: var(--muted);
-  font-size: 0.8rem;
-}
-
-.customizer-warnings {
-  margin-top: 0.6rem;
-  padding: 0.5rem 0.7rem;
-  border: 1px solid color-mix(in srgb, #e6b455 45%, var(--border));
-  border-radius: 6px;
-  background: color-mix(in srgb, #e6b455 8%, transparent);
-  color: #e6b455;
   font-size: 0.8rem;
 }
 

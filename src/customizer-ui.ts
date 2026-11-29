@@ -30,9 +30,7 @@ export function mountCustomizer(
 ): CustomizerPanel | null {
   container.textContent = "";
   const params = model.params.filter((p) => !p.hidden);
-  const warnings = embedded?.warnings ?? [];
-  // With neither parameters nor warnings to show, the panel stays hidden.
-  if (params.length === 0 && warnings.length === 0) {
+  if (params.length === 0) {
     container.hidden = true;
     return null;
   }
@@ -108,7 +106,7 @@ export function mountCustomizer(
 
   container.append(header);
 
-  // --- Embedded customizer extras (metadata, warnings, presets) ------------
+  // --- Embedded customizer extras (metadata, presets) ----------------------
   const meta = embedded?.metadata;
   if (meta?.description || meta?.author || meta?.license) {
     const metaEl = document.createElement("div");
@@ -126,17 +124,6 @@ export function mountCustomizer(
       metaEl.append(byline);
     }
     container.append(metaEl);
-  }
-
-  if (warnings.length > 0) {
-    const box = document.createElement("div");
-    box.className = "customizer-warnings";
-    for (const warning of warnings) {
-      const line = document.createElement("div");
-      line.textContent = warning;
-      box.append(line);
-    }
-    container.append(box);
   }
 
   const presets = embedded?.presets ?? [];

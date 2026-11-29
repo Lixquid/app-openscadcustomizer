@@ -27,6 +27,7 @@ interface WorkerMessage {
   type: "log" | "done" | "error";
   text?: string;
   error?: boolean;
+  warning?: boolean;
   stl?: ArrayBuffer;
   message?: string;
 }
@@ -48,11 +49,29 @@ function getModule(): Promise<OpenSCADModule> {
         locateFile: (file: string) => `/openscad/${file}`,
         noInitialRun: true,
         print: (text: string) => postMessage({ type: "log", text }),
-        printErr: (text: string) => postMessage({ type: "log", text, error: true }),
+        // OpenSCAD writes both informational output and diagnostics to stderr,
+        // so classify each line by its prefix instead of marking it all as
+        // errors.
+        printErr: (text: string) => postMessage(classifyStderr(text)),
       });
     })();
   }
   return modulePromise;
+}
+
+/**
+ * Classify a single stderr line. Only `ERROR:` lines are errors; `WARNING:`
+ * lines are warnings; anything else (progress info, cache stats, ...) is a
+ * plain log line.
+ */
+function classifyStderr(text: string) {
+  if (/^(ERROR|TRACE ERROR):/i.test(text)) {
+    return { type: "log" as const, text, error: true };
+  }
+  if (/^WARNING:/i.test(text)) {
+    return { type: "log" as const, text, warning: true };
+  }
+  return { type: "log" as const, text };
 }
 
 function mkdirp(fs: any, path: string) {
