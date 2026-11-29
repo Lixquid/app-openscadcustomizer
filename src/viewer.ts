@@ -200,10 +200,13 @@ function frameModel(bbox: THREE.Box3) {
   controls.update();
   orthoControls.update();
 
-  // Scale the grid helper to the model.
+  // Scale the grid helper to the model, with square cells that are always a
+  // power of ten (1mm, 10mm, 100mm, ...) based on the model size.
+  const cell = Math.pow(10, Math.floor(Math.log10(maxDim)) - 1);
+  const gridSize = Math.ceil((maxDim * 2) / cell) * cell;
   const grid = new THREE.GridHelper(
-    maxDim * 2,
-    20,
+    gridSize,
+    gridSize / cell,
     0x3a4150,
     0x2b303a,
   );
