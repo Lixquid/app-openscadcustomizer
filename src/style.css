@@ -720,6 +720,13 @@ body.divider-dragging {
   opacity: 0.6;
 }
 
+/* Description of the selected preset, from its "!metadata" entry. */
+.customizer-preset-description {
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 #customizer-tabs {
   display: flex;
   gap: 0.25rem;

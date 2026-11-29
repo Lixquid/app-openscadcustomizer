@@ -22,10 +22,15 @@ export interface EmbeddedMetadata {
   description?: string;
 }
 
+/** Metadata attached to a single preset via its reserved `!metadata` key. */
+export type PresetMetadata = EmbeddedMetadata;
+
 export interface NormalizedPreset {
   name: string;
   /** Normalized values keyed by parameter name (hidden parameters included). */
   values: Record<string, ParamValue>;
+  /** Metadata from the preset's `!metadata` key, when present. */
+  metadata: PresetMetadata | null;
 }
 
 export interface EmbeddedCustomizer {
@@ -44,6 +49,8 @@ interface ParamEntry {
   max?: number;
   step?: number;
   default?: number;
+  /** Moves the parameter into a named collapsible group within its tab. */
+  group?: string;
 }
 
 const METADATA_KEYS = new Set(["title", "author", "license", "description"]);
@@ -190,8 +197,14 @@ function skipLineComment(source: string, start: number): number {
 interface ParsedBlock {
   metadata: EmbeddedMetadata | null;
   /** Raw preset value maps, keyed by parameter name. */
-  parameterSets: Map<string, Map<string, unknown>>;
+  parameterSets: Map<string, ParsedPreset>;
   params: Map<string, ParamEntry>;
+}
+
+interface ParsedPreset {
+  /** Raw preset values, keyed by parameter name. */
+  values: Map<string, unknown>;
+  metadata: PresetMetadata | null;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -231,8 +244,40 @@ function parseBlock(data: Record<string, unknown>, warnings: string[]): ParsedBl
           warnings.push(`embedded customizer: preset "${name}" must be an object; ignored`);
           continue;
         }
-        const values = new Map<string, unknown>();
+        // The reserved `!metadata` key carries display metadata for the preset
+        // itself; it can never collide with a parameter name because OpenSCAD
+        // identifiers cannot contain "!".
+        let metadata: PresetMetadata | null = null;
+        const rest: Array<[string, unknown]> = [];
         for (const [key, value] of Object.entries(set)) {
+          if (key === "!metadata") {
+            if (!isPlainObject(value)) {
+              warnings.push(
+                `embedded customizer: "!metadata" in preset "${name}" must be an object; ignored`,
+              );
+            } else {
+              const meta: PresetMetadata = {};
+              for (const [metaKey, metaValue] of Object.entries(value)) {
+                if (!METADATA_KEYS.has(metaKey)) {
+                  warnings.push(
+                    `embedded customizer: unknown key "${metaKey}" in "!metadata" of preset "${name}"`,
+                  );
+                } else if (typeof metaValue !== "string") {
+                  warnings.push(
+                    `embedded customizer: "!metadata" key "${metaKey}" of preset "${name}" must be a string; ignored`,
+                  );
+                } else {
+                  meta[metaKey as keyof PresetMetadata] = metaValue;
+                }
+              }
+              metadata = meta;
+            }
+          } else {
+            rest.push([key, value]);
+          }
+        }
+        const values = new Map<string, unknown>();
+        for (const [key, value] of rest) {
           if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
             values.set(key, value);
           } else {
@@ -242,7 +287,7 @@ function parseBlock(data: Record<string, unknown>, warnings: string[]): ParsedBl
             );
           }
         }
-        block.parameterSets.set(name, values);
+        block.parameterSets.set(name, { values, metadata });
       }
     }
   }
@@ -289,6 +334,15 @@ function parseBlock(data: Record<string, unknown>, warnings: string[]): ParsedBl
               }
               break;
             }
+            case "group":
+              if (typeof value !== "string") {
+                warnings.push(`embedded customizer: "group" for parameter "${name}" must be a string; ignored`);
+              } else if (value.trim() === "") {
+                warnings.push(`embedded customizer: "group" for parameter "${name}" must not be empty; ignored`);
+              } else {
+                parsed.group = value;
+              }
+              break;
             default:
               warnings.push(`embedded customizer: unknown field "${field}" in params entry for "${name}"`);
           }
@@ -314,6 +368,7 @@ function mergeParams(
   warnings: string[],
 ): void {
   const byName = new Map<string, Param>(model.params.map((p) => [p.name, p]));
+  const groups = new Map<Param, string>();
   for (const [name, entry] of entries) {
     const param = byName.get(name);
     if (!param) {
@@ -325,6 +380,18 @@ function mergeParams(
         `embedded customizer: params entry for "${name}" asserts type "number" but the parameter is ${param.type}; entry ignored`,
       );
       continue;
+    }
+
+    // The group applies to every parameter type — but not to hidden ones,
+    // which are never displayed and so can never join a tab.
+    if (entry.group !== undefined) {
+      if (param.hidden) {
+        warnings.push(
+          `embedded customizer: "group" has no effect on the hidden parameter "${name}"; ignored`,
+        );
+      } else {
+        groups.set(param, entry.group);
+      }
     }
 
     if (param.type === "number") {
@@ -352,6 +419,18 @@ function mergeParams(
         }
       }
     }
+  }
+
+  // A "group" acts exactly like a /* [Name] */ tab declaration: its members
+  // move into a tab named after the group (leaving the global section, if
+  // they were in it), and the tab list gains one entry per group name in
+  // first-appearance order.
+  for (const [param, group] of groups) {
+    param.tab = group;
+    param.isGlobal = false;
+  }
+  for (const group of groups.values()) {
+    if (!model.tabs.includes(group)) model.tabs.push(group);
   }
 }
 
@@ -399,14 +478,14 @@ function normalizePresetValue(
 
 function normalizePresets(
   model: CustomizerModel,
-  parameterSets: Map<string, Map<string, unknown>>,
+  parameterSets: Map<string, ParsedPreset>,
   warnings: string[],
 ): NormalizedPreset[] {
   const byName = new Map<string, Param>(model.params.map((p) => [p.name, p]));
   const presets: NormalizedPreset[] = [];
   for (const [name, set] of parameterSets) {
     const values: Record<string, ParamValue> = {};
-    for (const [key, raw] of set) {
+    for (const [key, raw] of set.values) {
       const param = byName.get(key);
       if (!param) {
         warnings.push(`embedded customizer: preset "${name}" sets unknown parameter "${key}"`);
@@ -417,7 +496,7 @@ function normalizePresets(
       const value = normalizePresetValue(param, raw, name, warnings);
       if (value !== undefined) values[key] = value;
     }
-    presets.push({ name, values });
+    presets.push({ name, values, metadata: set.metadata });
   }
   return presets;
 }
@@ -426,8 +505,8 @@ function normalizePresets(
 
 /**
  * Process the embedded customizer block of `source` against the base parse
- * `model`, which is refined in place (units, ranges, defaults). Returns the
- * model metadata, ready-to-apply presets, and every warning encountered.
+ * `model`, which is refined in place (units, ranges, defaults, groups). Returns
+ * the model metadata, ready-to-apply presets, and every warning encountered.
  */
 export function applyEmbeddedCustomizer(
   source: string,

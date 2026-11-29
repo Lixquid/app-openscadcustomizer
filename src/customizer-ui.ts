@@ -162,6 +162,8 @@ export function mountCustomizer(
       const option = document.createElement("option");
       option.value = preset.name;
       option.textContent = preset.name;
+      // Hover tooltip for presets carrying metadata.
+      if (preset.metadata?.description) option.title = preset.metadata.description;
       select.append(option);
     }
     // Highlight the combobox in the accent color while no preset is chosen.
@@ -170,6 +172,7 @@ export function mountCustomizer(
     };
     select.addEventListener("change", () => {
       updatePlaceholder();
+      updatePresetDescription();
       const preset = presets.find((p) => p.name === select.value);
       if (preset) applyPreset(preset);
     });
@@ -177,6 +180,19 @@ export function mountCustomizer(
     row.append(select);
     container.append(row);
     presetSelect = select;
+
+    // Description of the selected preset, from its `!metadata` entry. Hidden
+    // while the placeholder is selected or the preset has no description.
+    const presetDescription = document.createElement("p");
+    presetDescription.className = "customizer-preset-description";
+    const updatePresetDescription = () => {
+      const preset = presets.find((p) => p.name === select.value);
+      const text = preset?.metadata?.description;
+      presetDescription.textContent = text ?? "";
+      presetDescription.hidden = !text;
+    };
+    updatePresetDescription();
+    container.append(presetDescription);
   }
 
   // --- Tabs ---------------------------------------------------------------
@@ -467,10 +483,10 @@ export function mountCustomizer(
 
   function showTab() {
     body.textContent = "";
-    for (const p of globalParams) body.append(makeRow(p));
-    for (const p of tabParams) {
-      if (p.tab === activeTab) body.append(makeRow(p));
-    }
+    // Parameters of the active tab (globals first) render as plain rows in
+    // declaration order.
+    const visible = [...globalParams, ...tabParams.filter((p) => p.tab === activeTab)];
+    for (const p of visible) body.append(makeRow(p));
   }
 
   resetButton.addEventListener("click", () => {

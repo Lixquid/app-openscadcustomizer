@@ -149,6 +149,31 @@ Named value-sets ("presets"). Keys are set names; values are objects mapping
 - Presets are validated against the parsed model at load time, so warnings
   surface before any user interaction.
 
+### 5.3 Preset metadata (`!metadata`)
+
+A preset object may contain the reserved key `!metadata`, carrying display
+metadata for the preset itself:
+
+```jsonc
+"parameterSets": {
+    "smol": {
+        "!metadata": {
+            "description": "A really small cube, just a single millimetre."
+        },
+        "Size": "1"
+    }
+}
+```
+
+- The `!` prefix guarantees the key can never collide with a parameter name:
+  OpenSCAD identifiers cannot contain `!`.
+- The value must be an object; its fields are the same optional strings as the
+  top-level `metadata` (§4). Today only `description` is surfaced in the UI
+  (below the preset selector once the preset is chosen, and as the option's
+  hover tooltip), but all four keys are accepted.
+- Unknown keys inside `!metadata`, non-string values, and a non-object
+  `!metadata` are downgraded to warnings.
+
 ## 6. `params`
 
 Extra per-parameter configuration, keyed by parameter name. Entries refine
@@ -174,6 +199,7 @@ keeps the slider's `min`/`max` from the comment but overrides the step to
 | `max`    | number   | number            | Maximum allowed value.                              |
 | `step`   | number   | number            | Increment for spinbox/slider widgets.               |
 | `default`| number   | number            | Overrides the parameter's default value.            |
+| `group`  | string   | all               | Moves the parameter into a tab named after the group (§6.3). |
 
 Rules:
 
@@ -188,6 +214,28 @@ Rules:
 - An entry whose parameter name does not exist in the base parse (typo, or a
   variable in an `include`d file) → warn.
 - Unknown fields inside an entry → warn.
+- `group` must be a non-empty string. On a hidden parameter (which is never
+  displayed, so it cannot join a visible group) → warn, ignore.
+
+### 6.3 Groups
+
+The `group` field moves parameters into a tab named after the group, exactly
+as if the tab had been declared with a `/* [Name] */` comment:
+
+```jsonc
+"params": {
+    "Center": { "group": "Advanced" }
+}
+```
+
+- All parameters with the same group name become members of that tab; a
+  grouped parameter leaves the global section (if it was a global parameter)
+  and its previous tab.
+- One tab is added per group name, appended to the tab list in
+  first-appearance order (parameters keep their declaration order within
+  their tab).
+- The group is purely a display refinement; it never changes values or types.
+- Parameters without a `group` keep their tab membership.
 
 ## 7. Failure modes
 
@@ -206,8 +254,10 @@ Downgraded to warnings (the block remains in effect):
 
 - Unknown keys in `parameterSets` presets
 - Unparseable preset values
+- Unknown keys / non-string values / non-object `!metadata` in presets (§5.3)
 - `params` entries for nonexistent parameters
 - Unknown `type` values or type-inapplicable `params` fields
+- Invalid `group` values (non-string, empty, or on a hidden parameter)
 - Unknown keys in `metadata` / unknown fields in `params`
 - Object-shaped preset values (until defined by a future version)
 
@@ -223,11 +273,13 @@ Downgraded to warnings (the block remains in effect):
     "description": "Parametric hex nut"
   },
   "parameterSets": {
-    "M3":  { "diameter": "3",  "height": "2.4", "flanges": "false" },
+    "M3":  { "!metadata": { "description": "Tight fit, may need reaming" },
+             "diameter": "3",  "height": "2.4", "flanges": "false" },
     "M10": { "diameter": "10", "height": "8",   "flanges": "true"  }
   },
   "params": {
-    "diameter": { "type": "number", "unit": "mm", "min": 1, "max": 24, "step": 0.5 }
+    "diameter": { "type": "number", "unit": "mm", "min": 1, "max": 24, "step": 0.5 },
+    "flanges":  { "group": "Advanced" }
   }
 }
 */
