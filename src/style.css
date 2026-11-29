@@ -382,6 +382,15 @@ body.divider-dragging {
   padding: 0.25rem 0;
   border-bottom: 1px dashed var(--border);
   color: var(--muted);
+  cursor: pointer;
+}
+
+#files-list li:hover {
+  color: var(--text);
+}
+
+#files-list li:hover .bytes {
+  color: var(--accent);
 }
 
 #files-list li .bytes {
@@ -459,6 +468,42 @@ body.divider-dragging {
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 1rem;
+}
+
+/* --- File contents dialog ------------------------------------------------- */
+
+#file-dialog {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  padding: 1.25rem;
+  width: min(720px, 90vw);
+}
+
+#file-dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+#file-dialog h2 {
+  margin: 0 0 0.85rem;
+  font-size: 1.1rem;
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  word-break: break-all;
+}
+
+#file-dialog-content {
+  margin: 0;
+  padding: 0.75rem;
+  max-height: min(60vh, 32rem);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  font-size: 0.8rem;
+  white-space: pre;
+  overflow-x: auto;
 }
 
 /* --- Customizer panel ----------------------------------------------------- */

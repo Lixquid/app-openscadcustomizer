@@ -44,6 +44,10 @@ const logSection = document.querySelector<HTMLElement>("#log-section")!;
 const logOutput = document.querySelector<HTMLPreElement>("#log-output")!;
 const workspace = document.querySelector<HTMLElement>("#workspace")!;
 const divider = document.querySelector<HTMLElement>("#divider")!;
+const fileDialog = document.querySelector<HTMLDialogElement>("#file-dialog")!;
+const fileDialogName = document.querySelector<HTMLElement>("#file-dialog-name")!;
+const fileDialogContent = document.querySelector<HTMLPreElement>("#file-dialog-content")!;
+const fileDialogClose = document.querySelector<HTMLButtonElement>("#file-dialog-close")!;
 
 /** Fetched dependency tree of the current model (URL -> source text). */
 let loadedFiles: Map<string, string> | null = null;
@@ -261,6 +265,7 @@ async function applyModel(entryUrl: string, files: Map<string, string>) {
   filesList.textContent = "";
   for (const [url, content] of files) {
     const li = document.createElement("li");
+    li.dataset.url = url;
     li.append(
       virtualPathForUrl(url),
       Object.assign(document.createElement("span"), {
@@ -350,6 +355,33 @@ function toggleBottomPanel(kind: BottomPanelKind) {
 
 filesToggle.addEventListener("click", () => toggleBottomPanel("files"));
 outputToggle.addEventListener("click", () => toggleBottomPanel("output"));
+
+// --- File contents dialog ----------------------------------------------------
+
+/** Show the fetched source of a file from the Files panel in a dialog. */
+function openFileDialog(url: string) {
+  const content = loadedFiles?.get(url);
+  if (content === undefined) return;
+  fileDialogName.textContent = virtualPathForUrl(url);
+  fileDialogContent.textContent = content;
+  fileDialog.scrollTop = 0;
+  fileDialogContent.scrollTop = 0;
+  fileDialog.showModal();
+}
+
+filesList.addEventListener("click", (event) => {
+  const li = event.target instanceof Element ? event.target.closest("li[data-url]") : null;
+  if (li instanceof HTMLLIElement && li.dataset.url) {
+    openFileDialog(li.dataset.url);
+  }
+});
+
+fileDialogClose.addEventListener("click", () => fileDialog.close());
+
+fileDialog.addEventListener("click", (event) => {
+  // Clicking the backdrop (outside the dialog box) closes the dialog.
+  if (event.target === fileDialog) fileDialog.close();
+});
 
 // --- Viewer footer toolbar ---------------------------------------------------
 
