@@ -22,6 +22,43 @@ interface WidgetElement {
   sync: () => void;
 }
 
+/**
+ * Render the model metadata from the embedded customizer block into its own
+ * section above the customizer panel. Returns whether anything was rendered.
+ */
+export function mountMetadata(
+  embedded: EmbeddedCustomizer | undefined,
+  container: HTMLElement,
+): boolean {
+  container.textContent = "";
+  const meta = embedded?.metadata;
+  if (!meta) {
+    container.hidden = true;
+    return false;
+  }
+  container.hidden = false;
+
+  if (meta.title) {
+    const title = document.createElement("h2");
+    title.className = "metadata-title";
+    title.textContent = meta.title;
+    container.append(title);
+  }
+  if (meta.author || meta.license) {
+    const byline = document.createElement("p");
+    byline.className = "metadata-byline";
+    byline.textContent = [meta.author, meta.license].filter(Boolean).join(" · ");
+    container.append(byline);
+  }
+  if (meta.description) {
+    const desc = document.createElement("p");
+    desc.className = "metadata-description";
+    desc.textContent = meta.description;
+    container.append(desc);
+  }
+  return true;
+}
+
 export function mountCustomizer(
   model: CustomizerModel,
   container: HTMLElement,
@@ -82,7 +119,7 @@ export function mountCustomizer(
   header.className = "customizer-header";
 
   const title = document.createElement("h2");
-  title.textContent = embedded?.metadata?.title ?? "Customize";
+  title.textContent = "Customize";
   header.append(title);
 
   const resetButton = document.createElement("button");
@@ -105,26 +142,6 @@ export function mountCustomizer(
   header.append(renderButton);
 
   container.append(header);
-
-  // --- Embedded customizer extras (metadata, presets) ----------------------
-  const meta = embedded?.metadata;
-  if (meta?.description || meta?.author || meta?.license) {
-    const metaEl = document.createElement("div");
-    metaEl.className = "customizer-meta";
-    if (meta.description) {
-      const desc = document.createElement("p");
-      desc.className = "customizer-description";
-      desc.textContent = meta.description;
-      metaEl.append(desc);
-    }
-    if (meta.author || meta.license) {
-      const byline = document.createElement("p");
-      byline.className = "customizer-byline";
-      byline.textContent = [meta.author, meta.license].filter(Boolean).join(" · ");
-      metaEl.append(byline);
-    }
-    container.append(metaEl);
-  }
 
   const presets = embedded?.presets ?? [];
   if (presets.length > 0) {

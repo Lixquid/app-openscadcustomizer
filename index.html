@@ -16,9 +16,15 @@
       </header>
 
       <div id="workspace">
-        <!-- Customizer panel for the directly downloaded model; built by
-             src/customizer-ui.ts when a model with parameters is loaded. -->
+      <!-- Left panel: model metadata (from the embedded customizer block)
+           above the customizer panel, both built by src/customizer-ui.ts. -->
+      <div id="left-panel">
+        <section id="metadata-section" hidden></section>
+
+        <!-- Customizer panel for the directly downloaded model; built when
+             a model with parameters is loaded. -->
         <section id="customize-section" hidden></section>
+      </div>
 
         <!-- Draggable handle for resizing the customizer and preview panels. -->
         <div id="divider" role="separator" aria-orientation="vertical"></div>

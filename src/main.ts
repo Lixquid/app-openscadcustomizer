@@ -2,7 +2,7 @@ import "./style.css";
 import { scanImports, resolveImportPath, virtualPathForUrl } from "./deps";
 import { applyValues, parseCustomizer, type CustomizerModel } from "./customizer";
 import { applyEmbeddedCustomizer } from "./embedded-customizer";
-import { mountCustomizer, type CustomizerPanel } from "./customizer-ui";
+import { mountCustomizer, mountMetadata, type CustomizerPanel } from "./customizer-ui";
 import {
   clearModel as clearModel3d,
   showStl,
@@ -28,6 +28,8 @@ const loadProgress = document.querySelector<HTMLParagraphElement>("#load-progres
 // --- Page layout -------------------------------------------------------------
 
 const statusEl = document.querySelector<HTMLDivElement>("#status")!;
+const leftPanel = document.querySelector<HTMLElement>("#left-panel")!;
+const metadataSection = document.querySelector<HTMLElement>("#metadata-section")!;
 const customizeSection = document.querySelector<HTMLElement>("#customize-section")!;
 const viewerEmpty = document.querySelector<HTMLElement>("#viewer-empty")!;
 const viewerFooter = document.querySelector<HTMLElement>("#viewer-footer")!;
@@ -288,6 +290,9 @@ async function applyModel(entryUrl: string, files: Map<string, string>) {
   logCustomizerWarnings();
   panel?.destroy();
   panel = mountCustomizer(customizerModel, customizeSection, renderCustomized, embedded);
+  // The metadata section lives above the customizer in the left panel; it is
+  // shown even when the model has no customizer parameters.
+  mountMetadata(embedded, metadataSection);
 
   await runRender(files, mainPath);
 }

@@ -165,7 +165,28 @@ button.secondary:not(:disabled):hover,
   grid-template-columns: minmax(0, 1fr) 5px minmax(0, 1fr);
 }
 
+/* Left panel: model metadata (when present) above the customizer, split by
+   a single-pixel border. */
+#left-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--bg);
+}
+
+#metadata-section {
+  flex: none;
+  /* Never squeeze the customizer away entirely on long descriptions. */
+  max-height: 40%;
+  overflow-y: auto;
+  padding: 0.9rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
 #customize-section {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 0.9rem 1rem;
   background: var(--bg);
@@ -209,13 +230,18 @@ body.divider-dragging {
   user-select: none;
 }
 
-/* With no customizer panel there is nothing to divide: collapse to a single
-   column and hide the handle. */
-#workspace:has(#customize-section[hidden]) {
+/* With nothing to show in the left panel (no metadata, no customizer) there
+   is nothing to divide: collapse to a single column and hide the handle. */
+#workspace:not(:has(#left-panel section:not([hidden]))) {
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 
-#workspace:has(#customize-section[hidden]) #divider {
+#workspace:not(:has(#left-panel section:not([hidden]))) #divider {
+  display: none;
+}
+
+#workspace:not(:has(#left-panel section:not([hidden]))) #left-panel {
   display: none;
 }
 
@@ -559,20 +585,24 @@ body.divider-dragging {
   cursor: not-allowed;
 }
 
-/* --- Embedded customizer block (metadata, presets) ---------------------- */
+/* --- Model metadata section (embedded customizer block) ------------------ */
 
-.customizer-meta {
-  margin-top: 0.4rem;
+.metadata-title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
-.customizer-description {
-  margin: 0;
+.metadata-description {
+  margin: 0.25rem 0 0;
   color: var(--text);
   font-size: 0.9rem;
 }
 
-.customizer-byline {
-  margin: 0.1rem 0 0;
+.metadata-byline {
+  margin: 0.25rem 0 0;
   color: var(--muted);
   font-size: 0.8rem;
 }
