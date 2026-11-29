@@ -290,14 +290,38 @@ body.divider-dragging {
   border-top: 1px solid var(--border);
 }
 
+/* Extra breathing room between the button groups: reset | view-from presets
+   | projection toggles. The margin sits on top of the row's 0.5rem gap, and
+   only the perspective button gets one so the two projection toggles stay
+   paired. */
+#viewer-footer button[data-view="reset"] {
+  margin-right: 1rem;
+}
+
+#viewer-footer button[data-projection="perspective"] {
+  margin-left: 1rem;
+}
+
 #viewer-footer button {
-  padding: 0.3rem 1.2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: transparent;
   color: var(--text);
-  font-size: 0.85rem;
   cursor: pointer;
+}
+
+/* The injected Tabler SVGs size themselves off the button; block display
+   avoids stray inline-baseline gaps. */
+#viewer-footer button svg {
+  display: block;
+  width: 1.15rem;
+  height: 1.15rem;
 }
 
 #viewer-footer button:hover {
@@ -317,6 +341,16 @@ body.divider-dragging {
    override the UA stylesheet's `[hidden] { display: none }` rule. */
 #viewer-footer[hidden] {
   display: none;
+}
+
+@media (max-width: 720px) {
+  #viewer-footer button[data-view="reset"] {
+    margin-right: 0.5rem;
+  }
+
+  #viewer-footer button[data-projection="perspective"] {
+    margin-left: 0.5rem;
+  }
 }
 
 /* Stack the two halves on narrow screens; the vertical divider is hidden

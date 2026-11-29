@@ -1,0 +1,30 @@
+/**
+ * Inline Tabler Icons (https://tabler.io/icons, MIT) imported as raw SVG
+ * strings via Vite's `?raw` suffix. Only the icons actually used are bundled;
+ * each SVG uses `stroke="currentColor"` so it inherits the button's text
+ * colour, keeping hover/active styling working unchanged.
+ */
+
+import rotateIcon from "@tabler/icons/outline/rotate.svg?raw";
+import arrowBarToDownIcon from "@tabler/icons/outline/arrow-bar-to-down.svg?raw";
+import arrowBarToUpIcon from "@tabler/icons/outline/arrow-bar-to-up.svg?raw";
+import arrowBarToLeftIcon from "@tabler/icons/outline/arrow-bar-to-left.svg?raw";
+import arrowBarToRightIcon from "@tabler/icons/outline/arrow-bar-to-right.svg?raw";
+import viewFrontIcon from "./icons/view-up.svg?raw";
+import viewBackIcon from "./icons/view-back.svg?raw";
+import perspectiveIcon from "@tabler/icons/outline/perspective.svg?raw";
+import cubeIcon from "@tabler/icons/outline/cube.svg?raw";
+
+/** SVG for each viewer-footer button, keyed by its data-view /
+ *  data-projection attribute. */
+export const viewerFooterIcons: Record<string, string> = {
+  reset: rotateIcon,
+  top: arrowBarToDownIcon,
+  bottom: arrowBarToUpIcon,
+  left: arrowBarToRightIcon,
+  right: arrowBarToLeftIcon,
+  front: viewFrontIcon,
+  back: viewBackIcon,
+  perspective: perspectiveIcon,
+  isometric: cubeIcon,
+};

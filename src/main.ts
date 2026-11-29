@@ -1,4 +1,5 @@
 import "./style.css";
+import { viewerFooterIcons } from "./icons";
 import { scanImports, resolveImportPath, virtualPathForUrl } from "./deps";
 import { applyValues, parseCustomizer, type CustomizerModel } from "./customizer";
 import { applyEmbeddedCustomizer } from "./embedded-customizer";
@@ -392,6 +393,15 @@ fileDialog.addEventListener("click", (event) => {
 });
 
 // --- Viewer footer toolbar ---------------------------------------------------
+
+// Icon-only buttons: swap in the inline Tabler SVGs (src/icons.ts). The
+// aria-labels are already set in index.html; the tooltips provide the
+// hover hint for the now-unlabelled glyphs.
+for (const button of document.querySelectorAll<HTMLButtonElement>("#viewer-footer button")) {
+  const key = button.dataset.view ?? button.dataset.projection ?? "";
+  const icon = viewerFooterIcons[key];
+  if (icon) button.innerHTML = icon;
+}
 
 for (const button of document.querySelectorAll<HTMLButtonElement>("#viewer-footer button[data-view]")) {
   button.addEventListener("click", () => setView(button.dataset.view as ViewName));
