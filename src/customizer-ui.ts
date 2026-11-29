@@ -397,6 +397,9 @@ export function mountCustomizer(
     for (let i = 0; i < (values[param.name] as number[]).length; i++) {
       const input = document.createElement("input");
       input.type = "number";
+      // Used by the row label's `for` attribute so clicking the label
+      // focuses the first component of the vector.
+      input.id = `param-${param.name}-${i}`;
       input.value = String((values[param.name] as number[])[i]);
       input.step = String(w.steps[i] ?? 1);
       if (w.min !== undefined) input.min = String(w.min);
@@ -465,8 +468,13 @@ export function mountCustomizer(
       label.prepend(el);
       row.append(label);
     } else {
-      const target = el as HTMLInputElement | HTMLSelectElement;
-      label.htmlFor = target.id ?? el.querySelector("input")?.id ?? "";
+      // Point the label at the actual input so clicking it focuses/activates
+      // the field. Widgets that return a wrapper div (sliders, vectors) need
+      // a lookup; their inputs carry ids set by the widget builders.
+      const field = el.matches("input, select")
+        ? el
+        : el.querySelector<HTMLInputElement | HTMLSelectElement>("input, select");
+      if (field?.id) label.htmlFor = field.id;
       row.append(label);
       el.classList.add("param-input");
       row.append(el);
