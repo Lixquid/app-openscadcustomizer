@@ -448,7 +448,7 @@ function parseDropdownOptions(inner: string, numeric: boolean): DropdownOption[]
 }
 
 /** Guess a spinbox step from the default value's decimal places. */
-function guessStep(value: number): number {
+export function guessStep(value: number): number {
   if (Number.isInteger(value)) return 1;
   const decimals = (String(value).split(".")[1] ?? "").length;
   return Math.pow(10, -Math.min(decimals, 4));

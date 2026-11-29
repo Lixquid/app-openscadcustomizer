@@ -1,6 +1,6 @@
 # Embedded Customizer Protocol
 
-Status: implemented (see `src/embedded-customizer.ts`)
+Status: implemented (see `src/embedded-customizer.ts`).
 
 This document specifies an embedded, comment-based protocol that extends the
 OpenSCAD customizer syntax with features base OpenSCAD does not support:
@@ -189,28 +189,59 @@ Example: a comment `// [0:10]` defines a slider; `{"step": 0.5}` in `params`
 keeps the slider's `min`/`max` from the comment but overrides the step to
 `0.5`.
 
-### 6.2 Fields (version 1)
+### 6.2 Fields
 
 | Field    | Type     | Applies to        | Meaning                                             |
 | -------- | -------- | ----------------- | --------------------------------------------------- |
-| `type`   | string   | all               | Asserts the parameter type. Only `"number"` is defined in v1. |
-| `unit`   | string   | number            | Display unit (`"mm"`, `"°"`, …). Cosmetic only; never affects the value. |
-| `min`    | number   | number            | Minimum allowed value.                              |
-| `max`    | number   | number            | Maximum allowed value.                              |
-| `step`   | number   | number            | Increment for spinbox/slider widgets.               |
-| `default`| number   | number            | Overrides the parameter's default value.            |
+| `type`   | string   | all               | Asserts the parameter type: `"number"`, `"string"`, `"bool"`, or `"vector"`. Must match the type derived from the source literal (§6.5). |
+| `widget` | string   | all               | Overrides the widget (§6.2.1).                      |
+| `description` | string | all           | Overrides the comment-derived description.          |
+| `unit`   | string   | number, vector    | Display unit (`"mm"`, `"°"`, …). Cosmetic only; never affects the value. |
+| `min`    | number   | number, vector    | Minimum allowed value. Vector: applies to every element. |
+| `max`    | number   | number, vector    | Maximum allowed value. Vector: applies to every element. |
+| `step`   | number   | number, vector    | Increment for spinbox/slider widgets. Vector: uniform step for all elements. |
+| `steps`  | number[] | vector            | Per-element steps, overriding `step`. Length must equal the default vector's length. |
+| `default`| typed    | all               | Overrides the parameter's default value. Must be shaped for the parameter's type: number, string, boolean, or an array of ≤ 4 numbers for vectors. |
+| `maxLength` | integer | string         | Textbox maximum length / input width. Must be a positive integer. |
+| `options`| option[] | number, string    | Dropdown options (§6.4). If present, forces the widget to `"dropdown"` unless `widget` says otherwise. |
 | `group`  | string   | all               | Moves the parameter into a tab named after the group (§6.3). |
+| `hidden` | boolean  | all               | Hides (or, with `false`, un-hides) the parameter (§6.5). |
+
+#### Widget support matrix
+
+Which `widget` values each `type` accepts, mirroring the comment-syntax
+derivation in `src/customizer.ts`:
+
+| Type   | Valid widgets              |
+| ------ | -------------------------- |
+| number | slider, spinbox, dropdown  |
+| string | textbox, dropdown          |
+| bool   | checkbox                   |
+| vector | vector                     |
+
+A `widget` value outside this matrix → warn, ignore the field.
 
 Rules:
 
-- `type` values other than `"number"` → warn, ignore the entry (reserved for
-  future widget types).
-- `min`/`max`/`step`/`default` on a parameter that is not a number → warn,
-  ignore that field.
+- `type` must match the type the source literal parses to; a mismatch →
+  warn, ignore the whole entry. Retyping a parameter is deliberately not
+  supported (§6.5).
+- Fields only apply to the types listed in the table. Widget-dependent
+  fields (`step`, `maxLength`, `options`) are validated against the
+  *effective* widget after any `widget` override; otherwise → warn, ignore
+  that field.
 - `default` overrides the UI baseline (initial value, Reset target). Note the
   compatibility caveat: base OpenSCAD ignores the block, so a file whose
   `default` differs from its source literal renders differently in OpenSCAD
   than in the app. Keeping them in sync is recommended authoring practice.
+- A `default` whose shape does not match the parameter's type → warn, ignore
+  the field.
+- `min` greater than `max` → warn, ignore both fields. On a slider, `min`/
+  `max` may tighten the comment-derived range.
+- `steps` whose length differs from the default vector's length, or
+  `maxLength` that is not a positive integer → warn, ignore that field.
+- `options` entries with wrongly typed values → warn, ignore that option;
+  if every option is invalid → warn, ignore the field.
 - An entry whose parameter name does not exist in the base parse (typo, or a
   variable in an `include`d file) → warn.
 - Unknown fields inside an entry → warn.
@@ -237,6 +268,52 @@ as if the tab had been declared with a `/* [Name] */` comment:
 - The group is purely a display refinement; it never changes values or types.
 - Parameters without a `group` keep their tab membership.
 
+### 6.4 Dropdown options
+
+```jsonc
+"params": {
+    "style": {
+        "type": "string",
+        "options": [ "hex", { "value": "sq", "label": "Square" } ]
+    },
+    "count": {
+        "type": "number",
+        "options": [ 0, 1, { "value": 10, "label": "S" } ]
+    }
+}
+```
+
+- An option is either a bare value (number for a number parameter, string
+  for a string parameter — it serves as both value and label) or an object
+  `{ "value": …, "label": string }`.
+- Values must be valid for the parameter's type: a string option on a number
+  parameter (or vice versa) → warn, ignore that option; if **all** options
+  are invalid → warn, ignore the field.
+- `options` on a bool or vector parameter → warn, ignore the field.
+
+### 6.5 Constraints and type assertions
+
+- **Type assertion.** `type` asserts the type derived from the source
+  literal; it must match. A mismatch (e.g. `"string"` on a numeric literal)
+  → warn, ignore the whole entry. Retyping is deliberately not supported:
+  the source literal would disagree with the UI in base OpenSCAD — the same
+  compatibility caveat as for `default`, but worse, because every value
+  round-trip would change the file's meaning. (Reserved for a future
+  version, along with object-shaped preset values.)
+- **Constraint enforcement.** `min`/`max` constrain the widget (spinbox
+  limits, slider range). Slider widgets may additionally *tighten* an
+  existing comment-derived range.
+- **Vector constraints.** `min`/`max`/`step` apply uniformly to all elements
+  unless overridden per element by `steps`.
+- **`hidden`.** `hidden: true` hides the parameter (same semantics as the
+  `[Hidden]` comment) and, per upstream "stored but not retrieved"
+  semantics, excludes it from applying presets, but keeps it in
+  `parameterSets` round-trips. `hidden: false` on a comment-`[Hidden]`
+  parameter un-hides it. Interacts with `group` as in §6.2: a hidden
+  parameter cannot join a group.
+- **Description override.** `description` replaces the comment-derived
+  description, including the case where the source has none.
+
 ## 7. Failure modes
 
 All failures are non-fatal to the rest of the application: the block is
@@ -256,7 +333,14 @@ Downgraded to warnings (the block remains in effect):
 - Unparseable preset values
 - Unknown keys / non-string values / non-object `!metadata` in presets (§5.3)
 - `params` entries for nonexistent parameters
-- Unknown `type` values or type-inapplicable `params` fields
+- `type` not matching the literal's type (whole entry ignored)
+- Unknown or unsupported `widget` values (including widget–type mismatches)
+- Type-inapplicable `params` fields (widget-dependent fields are checked
+  against the effective widget)
+- `min` greater than `max`
+- `default` whose shape does not match the parameter's type
+- Invalid `steps` lengths or non-positive-integer `maxLength`
+- Wrongly typed `options` entries; fully invalid `options`
 - Invalid `group` values (non-string, empty, or on a hidden parameter)
 - Unknown keys in `metadata` / unknown fields in `params`
 - Object-shaped preset values (until defined by a future version)
@@ -279,6 +363,11 @@ Downgraded to warnings (the block remains in effect):
   },
   "params": {
     "diameter": { "type": "number", "unit": "mm", "min": 1, "max": 24, "step": 0.5 },
+    "height":   { "type": "number", "unit": "mm", "min": 1, "max": 20,
+                  "description": "Nut thickness" },
+    "style":    { "type": "string",
+                  "options": [ "hex", { "value": "sq", "label": "Square" } ] },
+    "offset":   { "type": "vector", "min": -10, "max": 10, "steps": [1, 0.5] },
     "flanges":  { "group": "Advanced" }
   }
 }
@@ -289,6 +378,12 @@ diameter = 3;   // [1:0.5:24]
 
 // Height
 height = 2.4;   // [1:20]
+
+// Head style
+style = "hex";   // [hex:Hex, square:Square]
+
+// Body offset
+offset = [0, 0];
 
 // Add flanges
 flanges = false;

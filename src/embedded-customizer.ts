@@ -11,7 +11,15 @@
  * the base comment-syntax parse stands.
  */
 
-import { parseLiteral, type CustomizerModel, type Param, type ParamValue } from "./customizer";
+import {
+  guessStep,
+  parseLiteral,
+  type CustomizerModel,
+  type DropdownOption,
+  type Param,
+  type ParamValue,
+  type Widget,
+} from "./customizer";
 
 // --- Public types -----------------------------------------------------------
 
@@ -41,16 +49,32 @@ export interface EmbeddedCustomizer {
   presets: NormalizedPreset[];
 }
 
+type ParamType = Param["type"];
+
 /** Configuration for one parameter inside the block's `params` object. */
 interface ParamEntry {
-  type?: "number";
+  /** Asserts the parameter's type; must match the source literal's type. */
+  type?: ParamType;
+  /** Overrides the comment-derived widget (§6.2.1). */
+  widget?: string;
+  /** Overrides the comment-derived description. */
+  description?: string;
   unit?: string;
   min?: number;
   max?: number;
   step?: number;
-  default?: number;
-  /** Moves the parameter into a named collapsible group within its tab. */
+  /** Per-element steps for vectors, overriding `step`. */
+  steps?: number[];
+  /** Overrides the parameter's default value; shape-checked at merge time. */
+  default?: ParamValue;
+  /** Textbox maximum length / input width. */
+  maxLength?: number;
+  /** Raw dropdown option entries; typed against the parameter at merge time. */
+  options?: unknown[];
+  /** Moves the parameter into a tab named after the group. */
   group?: string;
+  /** Hides (or un-hides) the parameter. */
+  hidden?: boolean;
 }
 
 const METADATA_KEYS = new Set(["title", "author", "license", "description"]);
@@ -307,13 +331,23 @@ function parseBlock(data: Record<string, unknown>, warnings: string[]): ParsedBl
         for (const [field, value] of Object.entries(entry)) {
           switch (field) {
             case "type":
-              if (value !== "number") {
+              if (value !== "number" && value !== "string" && value !== "bool" && value !== "vector") {
                 warnings.push(
                   `embedded customizer: unknown type ${JSON.stringify(value)} for parameter "${name}"; entry ignored`,
                 );
                 valid = false;
               } else {
                 parsed.type = value;
+              }
+              break;
+            case "widget":
+            case "description":
+              if (typeof value !== "string") {
+                warnings.push(
+                  `embedded customizer: "${field}" for parameter "${name}" must be a string; ignored`,
+                );
+              } else {
+                parsed[field] = value;
               }
               break;
             case "unit":
@@ -326,14 +360,49 @@ function parseBlock(data: Record<string, unknown>, warnings: string[]): ParsedBl
             case "min":
             case "max":
             case "step":
-            case "default": {
               if (typeof value !== "number" || !Number.isFinite(value)) {
                 warnings.push(`embedded customizer: "${field}" for parameter "${name}" must be a number; ignored`);
               } else {
                 parsed[field] = value;
               }
               break;
-            }
+            case "steps":
+              if (
+                !Array.isArray(value) ||
+                !value.every((v) => typeof v === "number" && Number.isFinite(v))
+              ) {
+                warnings.push(
+                  `embedded customizer: "steps" for parameter "${name}" must be an array of numbers; ignored`,
+                );
+              } else {
+                parsed.steps = value;
+              }
+              break;
+            case "default":
+              if (!isDefaultShaped(value)) {
+                warnings.push(
+                  `embedded customizer: "default" for parameter "${name}" must be a number, string, boolean, or an array of at most 4 numbers; ignored`,
+                );
+              } else {
+                parsed.default = value as ParamValue;
+              }
+              break;
+            case "maxLength":
+              if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+                warnings.push(
+                  `embedded customizer: "maxLength" for parameter "${name}" must be a positive integer; ignored`,
+                );
+              } else {
+                parsed.maxLength = value;
+              }
+              break;
+            case "options":
+              if (!Array.isArray(value)) {
+                warnings.push(`embedded customizer: "options" for parameter "${name}" must be an array; ignored`);
+              } else {
+                parsed.options = value;
+              }
+              break;
             case "group":
               if (typeof value !== "string") {
                 warnings.push(`embedded customizer: "group" for parameter "${name}" must be a string; ignored`);
@@ -341,6 +410,13 @@ function parseBlock(data: Record<string, unknown>, warnings: string[]): ParsedBl
                 warnings.push(`embedded customizer: "group" for parameter "${name}" must not be empty; ignored`);
               } else {
                 parsed.group = value;
+              }
+              break;
+            case "hidden":
+              if (typeof value !== "boolean") {
+                warnings.push(`embedded customizer: "hidden" for parameter "${name}" must be a boolean; ignored`);
+              } else {
+                parsed.hidden = value;
               }
               break;
             default:
@@ -358,8 +434,145 @@ function parseBlock(data: Record<string, unknown>, warnings: string[]): ParsedBl
 
 // --- Merge into the base model (§6) -------------------------------------------
 
-/** Fields that only apply to number parameters. */
-const NUMBER_ONLY_FIELDS = ["unit", "min", "max", "step", "default"] as const;
+// --- Merge into the base model (§6) -------------------------------------------
+
+/** Which `widget` values each parameter type accepts (§6.2.1). */
+const TYPE_WIDGETS: Record<ParamType, ReadonlySet<string>> = {
+  number: new Set(["slider", "spinbox", "dropdown"]),
+  string: new Set(["textbox", "dropdown"]),
+  bool: new Set(["checkbox"]),
+  vector: new Set(["vector"]),
+};
+
+/** Coarse parse-stage shape check; the typed check happens at merge time. */
+function isDefaultShaped(value: unknown): boolean {
+  if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") return true;
+  return (
+    Array.isArray(value) &&
+    value.length >= 1 &&
+    value.length <= 4 &&
+    value.every((v) => typeof v === "number" && Number.isFinite(v))
+  );
+}
+
+/** Shape-check a `default` against the parameter's type (§6.2). */
+function defaultMatchesType(type: ParamType, value: ParamValue): boolean {
+  switch (type) {
+    case "number":
+      return typeof value === "number" && Number.isFinite(value);
+    case "string":
+      return typeof value === "string";
+    case "bool":
+      return typeof value === "boolean";
+    case "vector":
+      return (
+        Array.isArray(value) &&
+        value.length >= 1 &&
+        value.length <= 4 &&
+        value.every((v) => typeof v === "number" && Number.isFinite(v))
+      );
+  }
+}
+
+/**
+ * Apply a `widget` override, carrying over compatible fields from the current
+ * widget so an override to the same widget kind is a no-op and related kinds
+ * keep their constraints (e.g. spinbox → slider keeps min/max/step).
+ */
+function applyWidgetOverride(param: Param, widget: string, warnings: string[]): void {
+  if (!TYPE_WIDGETS[param.type].has(widget)) {
+    warnings.push(
+      `embedded customizer: "widget" value ${JSON.stringify(widget)} is not valid for the ${param.type} parameter "${param.name}"; ignored`,
+    );
+    return;
+  }
+  const old = param.widget;
+  if (widget === old.widget) return;
+  switch (widget) {
+    case "slider": {
+      const oldRange = old.widget === "slider" || old.widget === "spinbox" ? old : null;
+      const min = oldRange?.min ?? 0;
+      param.widget = {
+        kind: "number",
+        widget: "slider",
+        min,
+        max: oldRange?.max ?? Math.max(min, param.defaultValue as number),
+        step: oldRange?.step ?? guessStep(param.defaultValue as number),
+      };
+      break;
+    }
+    case "spinbox": {
+      const oldRange = old.widget === "slider" || old.widget === "spinbox" ? old : null;
+      param.widget = {
+        kind: "number",
+        widget: "spinbox",
+        step: oldRange?.step ?? guessStep(param.defaultValue as number),
+        ...(oldRange?.min !== undefined ? { min: oldRange.min } : {}),
+        ...(oldRange?.max !== undefined ? { max: oldRange.max } : {}),
+      };
+      break;
+    }
+    case "dropdown": {
+      const options =
+        old.widget === "dropdown"
+          ? old.options
+          : [{ value: param.defaultValue as number | string, label: String(param.defaultValue) }];
+      param.widget = { kind: param.type as "number" | "string", widget: "dropdown", options };
+      break;
+    }
+    case "textbox": {
+      const oldMaxLength = old.widget === "textbox" ? old.maxLength : undefined;
+      param.widget = {
+        kind: "string",
+        widget: "textbox",
+        ...(oldMaxLength !== undefined ? { maxLength: oldMaxLength } : {}),
+      };
+      break;
+    }
+    // "checkbox" and "vector" can never differ from the current widget kind
+    // (the support matrix only admits one widget per bool/vector parameter).
+  }
+}
+
+/** Type-check the raw `options` entries against the parameter type (§6.4). */
+function validateOptions(
+  raw: unknown[],
+  type: "number" | "string",
+  name: string,
+  warnings: string[],
+): DropdownOption[] | null {
+  const wantNumber = type === "number";
+  const options: DropdownOption[] = [];
+  for (const [i, item] of raw.entries()) {
+    // An option is a bare value or an { "value", "label" } object.
+    let option: DropdownOption | null = null;
+    if (typeof item === "number" || typeof item === "string") {
+      option = { value: item, label: String(item) };
+    } else if (
+      isPlainObject(item) &&
+      typeof item.label === "string" &&
+      (typeof item.value === "number" || typeof item.value === "string")
+    ) {
+      option = { value: item.value, label: item.label };
+    }
+    if (option !== null && wantNumber && (typeof option.value !== "number" || !Number.isFinite(option.value))) {
+      option = null;
+    }
+    if (option !== null && !wantNumber && typeof option.value !== "string") option = null;
+    if (option === null) {
+      warnings.push(
+        `embedded customizer: option ${i} for parameter "${name}" must be a ${type} value or a { "value", "label" } object; ignored`,
+      );
+      continue;
+    }
+    options.push(option);
+  }
+  if (options.length === 0) {
+    warnings.push(`embedded customizer: "options" for parameter "${name}" contains no valid entries; ignored`);
+    return null;
+  }
+  return options;
+}
 
 /** Merge the block's `params` entries into the parsed model (in place). */
 function mergeParams(
@@ -375,34 +588,79 @@ function mergeParams(
       warnings.push(`embedded customizer: params entry for unknown parameter "${name}"`);
       continue;
     }
-    if (entry.type === "number" && param.type !== "number") {
+    if (entry.type !== undefined && entry.type !== param.type) {
       warnings.push(
-        `embedded customizer: params entry for "${name}" asserts type "number" but the parameter is ${param.type}; entry ignored`,
+        `embedded customizer: params entry for "${name}" asserts type ${JSON.stringify(entry.type)} but the parameter is ${param.type}; entry ignored`,
       );
       continue;
     }
 
-    // The group applies to every parameter type — but not to hidden ones,
-    // which are never displayed and so can never join a tab.
-    if (entry.group !== undefined) {
-      if (param.hidden) {
+    // Hiddenness first: an un-hidden parameter can join a group below, and a
+    // newly hidden one cannot.
+    if (entry.hidden !== undefined) param.hidden = entry.hidden;
+
+    if (entry.description !== undefined) param.description = entry.description;
+    if (entry.widget !== undefined) applyWidgetOverride(param, entry.widget, warnings);
+
+    if (entry.unit !== undefined) {
+      if (param.type === "number" || param.type === "vector") param.unit = entry.unit;
+      else {
         warnings.push(
-          `embedded customizer: "group" has no effect on the hidden parameter "${name}"; ignored`,
+          `embedded customizer: "unit" applies only to number and vector parameters; ignored for "${name}"`,
         );
-      } else {
-        groups.set(param, entry.group);
       }
     }
 
+    if (entry.default !== undefined) {
+      if (defaultMatchesType(param.type, entry.default)) param.defaultValue = entry.default;
+      else {
+        warnings.push(
+          `embedded customizer: "default" for parameter "${name}" does not match the parameter's type; ignored`,
+        );
+      }
+    }
+
+    // `options` participates in the effective widget: when present and valid
+    // it forces the dropdown widget unless `widget` was given explicitly (§6.4).
+    if (entry.options !== undefined) {
+      if (param.type === "number" || param.type === "string") {
+        const options = validateOptions(entry.options, param.type, name, warnings);
+        if (options !== null) {
+          const widget = param.widget.widget;
+          if (widget === "dropdown") {
+            param.widget = { kind: param.type, widget: "dropdown", options };
+          } else if (entry.widget === undefined) {
+            param.widget = { kind: param.type, widget: "dropdown", options };
+          } else {
+            warnings.push(
+              `embedded customizer: "options" do not apply to the ${widget} widget of parameter "${name}"; ignored`,
+            );
+          }
+        }
+      } else {
+        warnings.push(
+          `embedded customizer: "options" apply only to number and string parameters; ignored for "${name}"`,
+        );
+      }
+    }
+
+    // Widget-dependent fields are validated against the *effective* widget
+    // (after any `widget` override and `options`-forced dropdown).
+    const widget = param.widget;
     if (param.type === "number") {
-      if (typeof entry.unit === "string") param.unit = entry.unit;
-      if (entry.default !== undefined) param.defaultValue = entry.default as number;
-      const widget = param.widget;
-      if (widget.widget === "slider" || widget.widget === "spinbox") {
-        if (entry.min !== undefined) widget.min = entry.min;
-        if (entry.max !== undefined) widget.max = entry.max;
+      const w = widget as Extract<Widget, { kind: "number" }>;
+      if (w.widget === "slider" || w.widget === "spinbox") {
+        let { min, max } = entry;
+        if (min !== undefined && max !== undefined && min > max) {
+          warnings.push(
+            `embedded customizer: "min" is greater than "max" for parameter "${name}"; both ignored`,
+          );
+          min = max = undefined;
+        }
+        if (min !== undefined) w.min = min;
+        if (max !== undefined) w.max = max;
         if (entry.step !== undefined) {
-          if (entry.step > 0) widget.step = entry.step;
+          if (entry.step > 0) w.step = entry.step;
           else warnings.push(`embedded customizer: "step" for parameter "${name}" must be positive; ignored`);
         }
       } else if (entry.min !== undefined || entry.max !== undefined || entry.step !== undefined) {
@@ -410,13 +668,81 @@ function mergeParams(
           `embedded customizer: min/max/step do not apply to the dropdown widget of parameter "${name}"; ignored`,
         );
       }
-    } else {
-      for (const field of NUMBER_ONLY_FIELDS) {
-        if (entry[field] !== undefined) {
+    } else if (param.type === "vector") {
+      const w = widget as Extract<Widget, { kind: "vector" }>;
+      if (entry.min !== undefined || entry.max !== undefined) {
+        const { min, max } = entry;
+        if (min !== undefined && max !== undefined && min > max) {
           warnings.push(
-            `embedded customizer: "${field}" applies only to number parameters; ignored for "${name}"`,
+            `embedded customizer: "min" is greater than "max" for parameter "${name}"; both ignored`,
           );
+        } else {
+          if (min !== undefined) w.min = min;
+          if (max !== undefined) w.max = max;
         }
+      }
+      if (entry.step !== undefined) {
+        const step = entry.step;
+        if (step > 0) w.steps = w.steps.map(() => step);
+        else warnings.push(`embedded customizer: "step" for parameter "${name}" must be positive; ignored`);
+      }
+      if (entry.steps !== undefined) {
+        // `steps` overrides `step` and must match the (possibly overridden)
+        // default vector's length.
+        const length = (param.defaultValue as number[]).length;
+        if (entry.steps.length !== length) {
+          warnings.push(
+            `embedded customizer: "steps" for parameter "${name}" must have ${length} entr${length === 1 ? "y" : "ies"} to match the default vector; ignored`,
+          );
+        } else if (!entry.steps.every((s) => s > 0)) {
+          warnings.push(
+            `embedded customizer: "steps" for parameter "${name}" must all be positive; ignored`,
+          );
+        } else {
+          w.steps = [...entry.steps];
+        }
+      }
+    } else if (param.type === "string") {
+      const w = widget as Extract<Widget, { kind: "string" }>;
+      if (w.widget === "textbox") {
+        if (entry.maxLength !== undefined) w.maxLength = entry.maxLength;
+      } else if (entry.maxLength !== undefined) {
+        warnings.push(
+          `embedded customizer: "maxLength" does not apply to the dropdown widget of parameter "${name}"; ignored`,
+        );
+      }
+    }
+
+    // Type-inapplicable fields → warn, ignore. Widget-dependent fields are
+    // reported above against the effective widget, so only the type-level
+    // applicability is checked here.
+    const FIELD_TYPES: Record<string, ParamType[]> = {
+      unit: ["number", "vector"],
+      min: ["number", "vector"],
+      max: ["number", "vector"],
+      step: ["number", "vector"],
+      steps: ["vector"],
+      maxLength: ["string"],
+    };
+    for (const [field, types] of Object.entries(FIELD_TYPES)) {
+      const value = entry[field as keyof ParamEntry];
+      if (value !== undefined && !types.includes(param.type)) {
+        warnings.push(
+          `embedded customizer: "${field}" applies only to ${types.join(" and ")} parameters; ignored for "${name}"`,
+        );
+      }
+    }
+
+    // The group applies to every parameter type — but not to hidden ones,
+    // which are never displayed and so can never join a tab. Checked against
+    // the effective hiddenness (after any `hidden` field above).
+    if (entry.group !== undefined) {
+      if (param.hidden) {
+        warnings.push(
+          `embedded customizer: "group" has no effect on the hidden parameter "${name}"; ignored`,
+        );
+      } else {
+        groups.set(param, entry.group);
       }
     }
   }
