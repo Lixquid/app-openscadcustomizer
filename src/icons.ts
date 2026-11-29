@@ -14,6 +14,14 @@ import viewFrontIcon from "./icons/view-up.svg?raw";
 import viewBackIcon from "./icons/view-back.svg?raw";
 import perspectiveIcon from "@tabler/icons/outline/perspective.svg?raw";
 import cubeIcon from "@tabler/icons/outline/cube.svg?raw";
+import chevronDownIcon from "@tabler/icons/outline/chevron-down.svg?raw";
+import chevronUpIcon from "@tabler/icons/outline/chevron-up.svg?raw";
+
+/** Chevron pointing down — shown on the customizer toggle while collapsed. */
+export { chevronDownIcon };
+
+/** Chevron pointing up — shown on the customizer toggle while expanded. */
+export { chevronUpIcon };
 
 /** SVG for each viewer-footer button, keyed by its data-view /
  *  data-projection attribute. */

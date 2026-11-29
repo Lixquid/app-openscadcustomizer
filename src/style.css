@@ -662,7 +662,58 @@ body.divider-dragging {
   background: var(--bg);
   color: var(--text);
   font-size: 0.9rem;
-  width: min(100%, 18rem);
+  /* Stretch across the rest of the row, after the inline label. */
+  flex: 1;
+  min-width: 0;
+}
+
+/* Toggle that reveals the customizer entries (tab bar + parameters) when
+   the model has presets; entries without presets are always shown. */
+.customizer-entries-toggle {
+  margin-top: 0.6rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.customizer-entries-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Injected Tabler chevron (down when collapsed, up when expanded); sized
+   off the button, inheriting its text color via stroke="currentColor". */
+.customizer-entries-toggle-icon svg {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Same hover treatment as the Reset button: subtle tint, brighter border. */
+.customizer-entries-toggle:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  border-color: color-mix(in srgb, var(--border) 50%, var(--text));
+}
+
+.customizer-entries-toggle.open {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.customizer-entries-toggle:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Still on the "Select a preset…" placeholder: accent-colored outline and text. */
+.customizer-presets select.placeholder {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .customizer-presets select:disabled {

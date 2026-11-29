@@ -6,6 +6,7 @@
 
 import type { CustomizerModel, DropdownOption, Param, ParamValue } from "./customizer";
 import type { EmbeddedCustomizer, NormalizedPreset } from "./embedded-customizer";
+import { chevronDownIcon, chevronUpIcon } from "./icons";
 
 export interface CustomizerPanel {
   /** Current edited values, keyed by parameter name. */
@@ -163,10 +164,16 @@ export function mountCustomizer(
       option.textContent = preset.name;
       select.append(option);
     }
+    // Highlight the combobox in the accent color while no preset is chosen.
+    const updatePlaceholder = () => {
+      select.classList.toggle("placeholder", select.value === "");
+    };
     select.addEventListener("change", () => {
+      updatePlaceholder();
       const preset = presets.find((p) => p.name === select.value);
       if (preset) applyPreset(preset);
     });
+    updatePlaceholder();
     row.append(select);
     container.append(row);
     presetSelect = select;
@@ -195,12 +202,46 @@ export function mountCustomizer(
       tabButtons.set(tab, button);
       tabBar.append(button);
     }
-    container.append(tabBar);
   }
 
   const body = document.createElement("div");
   body.id = "customizer-params";
-  container.append(body);
+
+  // Collapsible section holding the customizer entries (tab bar + params).
+  // With presets the entries start collapsed behind a toggle that has to be
+  // clicked to open; without presets they are always shown and no toggle
+  // is rendered.
+  const entries = document.createElement("div");
+  entries.className = "customizer-entries";
+  entries.append(tabBar, body);
+  let entriesToggle: HTMLButtonElement | null = null;
+  if (presets.length > 0) {
+    entriesToggle = document.createElement("button");
+    entriesToggle.type = "button";
+    entriesToggle.className = "customizer-entries-toggle";
+    entriesToggle.setAttribute("aria-expanded", "false");
+    entriesToggle.setAttribute("aria-controls", "customizer-entries");
+    const toggleLabel = document.createElement("span");
+    toggleLabel.textContent = "Customize Everything";
+    entriesToggle.append(toggleLabel);
+    // Tabler chevron pointing down while collapsed, up while expanded. The
+    // SVG uses stroke="currentColor" so it follows the button's text color.
+    const toggleIcon = document.createElement("span");
+    toggleIcon.className = "customizer-entries-toggle-icon";
+    toggleIcon.innerHTML = chevronDownIcon;
+    entriesToggle.append(toggleIcon);
+    entriesToggle.addEventListener("click", () => {
+      const open = entries.hidden;
+      entries.hidden = !open;
+      toggleIcon.innerHTML = open ? chevronUpIcon : chevronDownIcon;
+      entriesToggle!.setAttribute("aria-expanded", String(open));
+      entriesToggle!.classList.toggle("open", open);
+    });
+    container.append(entriesToggle);
+    entries.id = "customizer-entries";
+    entries.hidden = true;
+  }
+  container.append(entries);
 
   // --- Widget builders ----------------------------------------------------
   const syncNumber = (param: Param, input: HTMLInputElement, slider: HTMLInputElement | null) => () => {
@@ -448,6 +489,7 @@ export function mountCustomizer(
       renderButton.disabled = busy || !dirty;
       resetButton.disabled = busy;
       if (presetSelect) presetSelect.disabled = busy;
+      if (entriesToggle) entriesToggle.disabled = busy;
     },
     destroy() {
       container.textContent = "";
