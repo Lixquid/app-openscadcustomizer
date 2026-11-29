@@ -307,8 +307,11 @@ const MIN_SPLIT = 0.15;
 const MAX_SPLIT = 0.85;
 
 function applySplit() {
-  workspace.style.gridTemplateColumns =
-    `minmax(0, ${splitFraction}fr) 5px minmax(0, ${1 - splitFraction}fr)`;
+  // Set custom properties rather than grid-template-columns directly: the
+  // narrow-screen media query must stay able to override the columns when
+  // the workspace stacks vertically.
+  workspace.style.setProperty("--split-left", `${splitFraction}fr`);
+  workspace.style.setProperty("--split-right", `${1 - splitFraction}fr`);
 }
 
 divider.addEventListener("pointerdown", (event) => {

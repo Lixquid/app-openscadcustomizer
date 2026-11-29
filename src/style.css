@@ -160,9 +160,12 @@ button.secondary:not(:disabled):hover,
   flex: 1;
   min-height: 0;
   display: grid;
-  /* Middle track is the draggable divider. JS overrides the fractions while
-     dragging. */
-  grid-template-columns: minmax(0, 1fr) 5px minmax(0, 1fr);
+  /* Middle track is the draggable divider. JS overrides the fractions by
+     setting the --split-* custom properties while dragging; custom
+     properties (unlike an inline grid-template-columns) do not leak into
+     the stacked narrow-screen layout below. */
+  grid-template-columns: minmax(0, var(--split-left, 1fr)) 5px
+    minmax(0, var(--split-right, 1fr));
 }
 
 /* Left panel: model metadata (when present) above the customizer, split by
@@ -324,7 +327,6 @@ body.divider-dragging {
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   }
   #viewer-container {
-    border-left: none;
     border-top: 1px solid var(--border);
   }
   #divider {
