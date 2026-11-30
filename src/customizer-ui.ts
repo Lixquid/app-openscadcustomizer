@@ -156,6 +156,7 @@ export function mountCustomizer(
     renderButton.disabled = busy || !dirty;
     renderButton.title = dirty ? "Apply changes" : "No changes to apply";
     for (const update of rowUpdaters.values()) update();
+    updateTabHighlights();
   };
 
   /**
@@ -316,6 +317,16 @@ export function mountCustomizer(
       tabBar.append(button);
     }
   }
+
+  // A tab's label is highlighted while any of its fields is modified. Global
+  // parameters are ignored: they are rendered on every tab, so counting them
+  // would highlight all tabs at once as soon as a single global changes.
+  const isTabModified = (tab: string) =>
+    tabParams.some((p) => p.tab === tab && isParamModified(p));
+  const updateTabHighlights = () => {
+    for (const [tab, button] of tabButtons)
+      button.classList.toggle("modified", isTabModified(tab));
+  };
 
   const body = document.createElement("div");
   body.id = "customizer-params";

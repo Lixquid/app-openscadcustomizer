@@ -137,6 +137,13 @@ button.secondary:not(:disabled):hover,
   color: var(--text);
 }
 
+/* Tabs containing modified fields keep their label in the modified color,
+   even while hovered or active (their accent underline is left alone). */
+#customizer-tabs button.modified,
+#customizer-tabs button.modified:not(.active):not(:disabled):hover {
+  color: var(--modified);
+}
+
 /* --- Status text (right-aligned in the footer toolbar) ------------------ */
 
 .status {
