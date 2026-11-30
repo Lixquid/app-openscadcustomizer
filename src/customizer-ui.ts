@@ -148,12 +148,17 @@ export function mountCustomizer(
   /**
    * Load a preset's values into the form and apply them — the same code path
    * as the Apply button: the loaded values become the new baseline.
-   * Values for hidden parameters are recorded in the preset but ignored here,
-   * mirroring OpenSCAD's "stored but not retrieved" semantics.
+   * A preset is the "Initial" preset plus its own changes: every parameter is
+   * first restored to its initial value, then the preset's values are applied
+   * on top. Selecting presets is therefore never cumulative or order
+   * dependent. Values for hidden parameters are recorded in the preset but
+   * ignored here, mirroring OpenSCAD's "stored but not retrieved" semantics.
    */
   function applyPreset(preset: NormalizedPreset) {
     for (const p of params) {
-      if (Object.hasOwn(preset.values, p.name)) values[p.name] = preset.values[p.name];
+      values[p.name] = Object.hasOwn(preset.values, p.name)
+        ? preset.values[p.name]
+        : p.defaultValue;
     }
     for (const we of widgetEls.values()) we.sync();
     for (const p of params) defaults[p.name] = values[p.name];
