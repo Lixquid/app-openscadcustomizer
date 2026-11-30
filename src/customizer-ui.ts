@@ -54,10 +54,22 @@ export function mountMetadata(
   if (meta.description) {
     const desc = document.createElement("p");
     desc.className = "metadata-description";
-    desc.textContent = meta.description;
+    appendWithLineBreaks(desc, meta.description);
     container.append(desc);
   }
   return true;
+}
+
+/**
+ * Append `text` to `el`, converting embedded newlines to <br> elements so
+ * multi-line descriptions render their line breaks instead of collapsing.
+ */
+function appendWithLineBreaks(el: HTMLElement, text: string): void {
+  const lines = text.split(/\r?\n/);
+  lines.forEach((line, i) => {
+    if (i > 0) el.append(document.createElement("br"));
+    if (line) el.append(document.createTextNode(line));
+  });
 }
 
 export function mountCustomizer(
@@ -188,7 +200,8 @@ export function mountCustomizer(
     const updatePresetDescription = () => {
       const preset = presets.find((p) => p.name === select.value);
       const text = preset?.metadata?.description;
-      presetDescription.textContent = text ?? "";
+      presetDescription.textContent = "";
+      if (text) appendWithLineBreaks(presetDescription, text);
       presetDescription.hidden = !text;
     };
     updatePresetDescription();
