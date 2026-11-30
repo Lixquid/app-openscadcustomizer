@@ -16,6 +16,15 @@
 
 const FONTSEARCH_BASE = "https://api.fontsource.org/v1/fonts";
 
+/**
+ * Family names that ship with the app (see FONT_FILES in openscad-worker.ts).
+ * References to these are never looked up on Fontsource; fontconfig resolves
+ * them from the bundled files in /fonts. Only regular and bold Liberation
+ * Sans are bundled, hence the style restriction.
+ */
+const BUNDLED_FAMILIES = new Set(["liberation sans"]);
+const BUNDLED_WEIGHTS = new Set([400, 700]);
+
 // --- Parsing OpenSCAD font names ---------------------------------------------
 
 /**
@@ -233,7 +242,16 @@ export async function collectFonts(
   files: Record<string, string>,
   log: (message: string, warning?: boolean) => void,
 ): Promise<LoadedFont[]> {
-  const specs = scanFontSpecs(files);
+  // Bundled fonts are resolved by fontconfig from /fonts; they never need a
+  // Fontsource lookup and are not reported here.
+  const isBundled = (spec: string) => {
+    const request = parseFontSpec(spec);
+    return (
+      BUNDLED_FAMILIES.has(request.family.toLowerCase()) &&
+      BUNDLED_WEIGHTS.has(request.weight)
+    );
+  };
+  const specs = scanFontSpecs(files).filter((spec) => !isBundled(spec));
   if (specs.length === 0) return [];
   log(`Resolving ${specs.length} font reference(s): ${specs.join(", ")}`);
 
