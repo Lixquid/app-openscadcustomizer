@@ -143,16 +143,23 @@ function appendLog(text: string, isError = false, isWarning = false) {
     loggedErrors++;
     updateOutputErrorsBadge();
   }
+  if (isWarning) {
+    loggedWarnings++;
+    updateOutputWarningsBadge();
+  }
   logOutput.scrollTop = logOutput.scrollHeight;
 }
 
 /** Warnings from the current model's embedded customizer block. */
 let customizerWarnings: string[] = [];
 
+/** Warnings logged for the current model. */
+let loggedWarnings = 0;
+
 /** Show the warning count on the Output pane toggle button. */
 function updateOutputWarningsBadge() {
-  outputWarningsBadge.hidden = customizerWarnings.length === 0;
-  outputWarningsCount.textContent = String(customizerWarnings.length);
+  outputWarningsBadge.hidden = loggedWarnings === 0;
+  outputWarningsCount.textContent = String(loggedWarnings);
 }
 
 /** Errors logged for the current model. */
@@ -278,6 +285,8 @@ async function applyModel(entryUrl: string, files: Map<string, string>) {
   logOutput.textContent = "";
   loggedErrors = 0;
   updateOutputErrorsBadge();
+  loggedWarnings = 0;
+  updateOutputWarningsBadge();
   filesList.textContent = "";
   for (const [url, content] of files) {
     const li = document.createElement("li");
@@ -300,7 +309,6 @@ async function applyModel(entryUrl: string, files: Map<string, string>) {
   // when the customizer panel itself stays hidden.
   const embedded = applyEmbeddedCustomizer(files.get(entryUrl)!, customizerModel);
   customizerWarnings = embedded.warnings;
-  updateOutputWarningsBadge();
   logCustomizerWarnings();
   panel?.destroy();
   panel = mountCustomizer(customizerModel, customizeSection, renderCustomized, embedded);
@@ -517,6 +525,8 @@ function renderModel(files: Record<string, string>, path: string): Promise<void>
     logOutput.textContent = "";
     loggedErrors = 0;
     updateOutputErrorsBadge();
+    loggedWarnings = 0;
+    updateOutputWarningsBadge();
     // Customizer warnings are kept across renders; put them back on top.
     logCustomizerWarnings();
     setStatus("Rendering...");
