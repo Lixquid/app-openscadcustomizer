@@ -14,6 +14,17 @@ type OpenSCADModule = any;
 // The Emscripten glue is bundled as a real module; the WebAssembly binary
 // stays in public/openscad/ and is located at runtime via locateFile.
 import OpenSCADFactory from "./vendor/openscad.js";
+import { collectFonts } from "./fonts";
+
+/**
+ * Fonts bundled under public/fonts/, written into the engine's virtual
+ * filesystem at /fonts. The WASM build's built-in fontconfig default config
+ * scans that directory, which makes `text()` work with no other setup.
+ */
+const FONT_FILES = [
+  "LiberationSans-Regular.ttf",
+  "LiberationSans-Bold.ttf",
+];
 
 interface RenderRequest {
   type: "render";
@@ -37,6 +48,30 @@ function postMessage(message: WorkerMessage, transfer?: Transferable[]) {
 }
 
 let modulePromise: Promise<OpenSCADModule> | null = null;
+
+/** Fetch a bundled font once; null when it cannot be loaded. */
+const fontCache = new Map<string, Promise<Uint8Array | null>>();
+function fetchFont(name: string): Promise<Uint8Array | null> {
+  let promise = fontCache.get(name);
+  if (!promise) {
+    promise = fetch(`/fonts/${name}`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.arrayBuffer();
+      })
+      .then((buffer) => new Uint8Array(buffer))
+      .catch((e) => {
+        postMessage({
+          type: "log",
+          warning: true,
+          text: `Could not load font ${name}: ${describeError(e)}. text() will have limited fonts available.`,
+        });
+        return null;
+      });
+    fontCache.set(name, promise);
+  }
+  return promise;
+}
 
 function getModule(): Promise<OpenSCADModule> {
   if (!modulePromise) {
@@ -101,6 +136,29 @@ async function render(request: RenderRequest) {
   // Fonts are resolved from $(cwd)/fonts; stay at the root like the reference
   // playground does.
   fs.chdir("/");
+
+  // Make the bundled fonts available for text(): the engine's built-in
+  // fontconfig default config scans /fonts.
+  try {
+    fs.mkdir("/fonts");
+  } catch {
+    // Already exists.
+  }
+  const postLog = (text: string, warning?: boolean) =>
+    postMessage({ type: "log", text, warning });
+  await Promise.all([
+    Promise.all(
+      FONT_FILES.map(async (name) => {
+        const data = await fetchFont(name);
+        if (data) fs.writeFile(`/fonts/${name}`, data);
+      }),
+    ),
+    // Fonts referenced by text() that are not bundled are resolved against
+    // the Fontsource API and downloaded as TTFs.
+    collectFonts(request.files, postLog).then((fonts) => {
+      for (const font of fonts) fs.writeFile(`/fonts/${font.filename}`, font.data);
+    }),
+  ]);
 
   const outputPath = "/output.stl";
   try {
