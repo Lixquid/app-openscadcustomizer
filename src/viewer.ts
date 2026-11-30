@@ -3,6 +3,30 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#viewer-canvas")!;
+const dimensionsPanel = document.querySelector<HTMLElement>("#viewer-dimensions")!;
+const viewerFooter = document.querySelector<HTMLElement>("#viewer-footer")!;
+const viewerContainer = document.querySelector<HTMLElement>("#viewer-container")!;
+
+// Keep --viewer-footer-height matching the footer toolbar's real height so
+// the dimensions panel can sit a fixed distance above it, even when the
+// toolbar changes size (e.g. its buttons wrapping on narrow screens).
+new ResizeObserver(() => {
+  viewerContainer.style.setProperty(
+    "--viewer-footer-height",
+    `${viewerFooter.offsetHeight}px`,
+  );
+}).observe(viewerFooter);
+
+let dimensionsVisible = true;
+
+/** Toggle the dimensions panel's visibility, returning the new state. */
+export function toggleDimensionsPanel(): boolean {
+  dimensionsVisible = !dimensionsVisible;
+  // Only unhide when there is actually something to show; before the first
+  // render the panel is empty and stays hidden.
+  dimensionsPanel.hidden = !dimensionsVisible || dimensionsPanel.childNodes.length === 0;
+  return dimensionsVisible;
+}
 
 /**
  * Whether the viewer is usable. False when the browser cannot provide a
@@ -169,6 +193,7 @@ renderer?.setAnimationLoop(() => {
 /** Remove any previously displayed model. */
 export function clearModel() {
   modelGroup.clear();
+  dimensionsPanel.hidden = true;
 }
 
 /** Frame the camera so the whole model is comfortably in view. */
@@ -232,5 +257,20 @@ export function showStl(data: ArrayBuffer) {
   modelGroup.add(mesh);
 
   geometry.computeBoundingBox();
-  frameModel(geometry.boundingBox!);
+  const bbox = geometry.boundingBox!;
+  frameModel(bbox);
+
+  // Report the rendered object's size in the dimensions panel. The viewer
+  // is Y-up (the top preset looks down +Y), so Y is the height.
+  const size = bbox.getSize(new THREE.Vector3());
+  const fmt = (v: number) =>
+    (Math.round(v * 100) / 100).toString();
+  dimensionsPanel.replaceChildren(
+    `W ${fmt(size.x)}mm`,
+    document.createElement("br"),
+    `H ${fmt(size.y)}mm`,
+    document.createElement("br"),
+    `D ${fmt(size.z)}mm`,
+  );
+  dimensionsPanel.hidden = !dimensionsVisible;
 }

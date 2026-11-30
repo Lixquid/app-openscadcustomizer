@@ -14,6 +14,7 @@ import viewFrontIcon from "./icons/view-up.svg?raw";
 import viewBackIcon from "./icons/view-back.svg?raw";
 import perspectiveIcon from "@tabler/icons/outline/perspective.svg?raw";
 import cubeIcon from "@tabler/icons/outline/cube.svg?raw";
+import dimensionsIcon from "@tabler/icons/outline/dimensions.svg?raw";
 import chevronDownIcon from "@tabler/icons/outline/chevron-down.svg?raw";
 import chevronUpIcon from "@tabler/icons/outline/chevron-up.svg?raw";
 import alertTriangleIcon from "@tabler/icons/outline/alert-triangle.svg?raw";
@@ -34,7 +35,7 @@ export { chevronDownIcon };
 export { chevronUpIcon };
 
 /** SVG for each viewer-footer button, keyed by its data-view /
- *  data-projection attribute. */
+ *  data-projection / data-panel attribute. */
 export const viewerFooterIcons: Record<string, string> = {
   reset: rotateIcon,
   top: arrowBarToDownIcon,
@@ -45,4 +46,5 @@ export const viewerFooterIcons: Record<string, string> = {
   back: viewBackIcon,
   perspective: perspectiveIcon,
   isometric: cubeIcon,
+  dimensions: dimensionsIcon,
 };

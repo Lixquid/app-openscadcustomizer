@@ -10,6 +10,7 @@ import {
   setView,
   setProjectionMode,
   getProjectionMode,
+  toggleDimensionsPanel,
   previewAvailable,
   type ProjectionMode,
   type ViewName,
@@ -412,7 +413,7 @@ fileDialog.addEventListener("click", (event) => {
 // aria-labels are already set in index.html; the tooltips provide the
 // hover hint for the now-unlabelled glyphs.
 for (const button of document.querySelectorAll<HTMLButtonElement>("#viewer-footer button")) {
-  const key = button.dataset.view ?? button.dataset.projection ?? "";
+  const key = button.dataset.view ?? button.dataset.projection ?? button.dataset.panel ?? "";
   const icon = viewerFooterIcons[key];
   if (icon) button.innerHTML = icon;
 }
@@ -436,6 +437,14 @@ for (const button of projectionButtons) {
     }
   });
 }
+
+// Dimensions panel toggle: shows or hides the rendered-object size readout.
+// The button mirrors the panel state via the shared `active` styling.
+const dimensionsToggle =
+  document.querySelector<HTMLButtonElement>("#viewer-footer button[data-panel='dimensions']");
+dimensionsToggle?.addEventListener("click", () => {
+  dimensionsToggle.classList.toggle("active", toggleDimensionsPanel());
+});
 
 // --- Render worker -----------------------------------------------------------
 

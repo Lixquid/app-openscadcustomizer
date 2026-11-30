@@ -273,6 +273,35 @@ body.divider-dragging {
   touch-action: none;
 }
 
+/* --- Dimensions panel (above the viewer footer toolbar) ------------------ */
+
+/* Small floating readout of the rendered object's size. Shares the left
+ * panels' dark background at 90% opacity so it floats over the viewport.
+ * It sits 0.6rem above the footer toolbar; --viewer-footer-height is kept
+ * in sync with the toolbar's real height by a ResizeObserver in
+ * src/viewer.ts (the toolbar can change height when buttons wrap). */
+#viewer-dimensions {
+  position: absolute;
+  right: 0.6rem;
+  bottom: calc(var(--viewer-footer-height, 0rem) + 0.6rem);
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  /* var(--panel) at 0.9 opacity. */
+  background: rgba(31, 35, 43, 0.9);
+  color: var(--text);
+  font-size: 80%;
+  line-height: 1.4;
+  text-align: right;
+  /* The canvas underneath must stay draggable. */
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+#viewer-dimensions[hidden] {
+  display: none;
+}
+
 /* --- Viewer footer toolbar (view presets) -------------------------------- */
 
 #viewer-footer {
@@ -291,14 +320,15 @@ body.divider-dragging {
 }
 
 /* Extra breathing room between the button groups: reset | view-from presets
-   | projection toggles. The margin sits on top of the row's 0.5rem gap, and
-   only the perspective button gets one so the two projection toggles stay
-   paired. */
+   | projection toggles | dimensions panel toggle. The margin sits on top of
+   the row's 0.5rem gap, and only the first button of each group gets one so
+   the grouped buttons stay paired. */
 #viewer-footer button[data-view="reset"] {
   margin-right: 1rem;
 }
 
-#viewer-footer button[data-projection="perspective"] {
+#viewer-footer button[data-projection="perspective"],
+#viewer-footer button[data-panel="dimensions"] {
   margin-left: 1rem;
 }
 
@@ -348,7 +378,8 @@ body.divider-dragging {
     margin-right: 0.5rem;
   }
 
-  #viewer-footer button[data-projection="perspective"] {
+  #viewer-footer button[data-projection="perspective"],
+  #viewer-footer button[data-panel="dimensions"] {
     margin-left: 0.5rem;
   }
 }
