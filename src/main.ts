@@ -12,6 +12,7 @@ import {
   getProjectionMode,
   toggleDimensionsPanel,
   previewAvailable,
+  setViewerFrozen,
   type ProjectionMode,
   type ViewName,
 } from "./viewer";
@@ -325,17 +326,29 @@ function applySplit() {
   workspace.style.setProperty("--split-right", `${1 - splitFraction}fr`);
 }
 
+/** Whether the pointer has actually moved since the drag started. */
+let dragMoved = false;
+
 divider.addEventListener("pointerdown", (event) => {
   // The preview canvas sits right next to the divider; capturing the pointer
   // here keeps the drag smooth even when the cursor races over the canvas.
   divider.setPointerCapture(event.pointerId);
   divider.classList.add("dragging");
   document.body.classList.add("divider-dragging");
+  dragMoved = false;
   event.preventDefault();
 });
 
 divider.addEventListener("pointermove", (event) => {
   if (!divider.hasPointerCapture(event.pointerId)) return;
+  if (!dragMoved) {
+    // The divider has actually started moving: freeze the preview so its
+    // WebGL drawing buffer is not resized (and cleared) every frame while
+    // dragging — that clear is what makes the model flicker. The canvas just
+    // stretches its last rendered frame until the drag ends.
+    dragMoved = true;
+    setViewerFrozen(true);
+  }
   const rect = workspace.getBoundingClientRect();
   if (rect.width <= 0) return;
   splitFraction = Math.min(MAX_SPLIT, Math.max(MIN_SPLIT, (event.clientX - rect.left) / rect.width));
@@ -352,6 +365,11 @@ divider.addEventListener("pointercancel", endDrag);
 divider.addEventListener("lostpointercapture", () => {
   divider.classList.remove("dragging");
   document.body.classList.remove("divider-dragging");
+  if (dragMoved) {
+    // Unfreeze (and re-render once at the final size) when the drag is over.
+    dragMoved = false;
+    setViewerFrozen(false);
+  }
 });
 
 // --- Bottom panel toolbar ----------------------------------------------------

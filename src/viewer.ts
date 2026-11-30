@@ -174,6 +174,9 @@ const modelGroup = new THREE.Group();
 scene.add(modelGroup);
 
 function resize() {
+  // Ignore resizes while frozen: the snapshot image covers the canvas, so
+  // there is nothing to keep in sync until the drag ends.
+  if (frozen) return;
   const width = canvas.clientWidth || 1;
   const height = canvas.clientHeight || 1;
   renderer?.setSize(width, height, false);
@@ -181,6 +184,48 @@ function resize() {
   perspectiveCamera.updateProjectionMatrix();
   updateOrthoFrustum();
 }
+
+/** Whether the canvas's drawing buffer is frozen at its current size. */
+let frozen = false;
+
+/** Opaque snapshot of the last frame, shown over the canvas while frozen. */
+let snapshot: HTMLImageElement | null = null;
+
+/**
+ * Freeze or unfreeze the canvas while the divider is being dragged.
+ *
+ * Resizing a WebGL canvas (either its drawing buffer or its CSS box) can
+ * make the browser clear or re-composite it mid-frame, which shows up as a
+ * flicker while dragging. While frozen, the canvas stops resizing entirely:
+ * one final frame is rendered, copied into a plain <img>, and that image is
+ * stretched over the canvas instead. Unfreezing hides the image and renders
+ * once at the new size.
+ */
+export function setViewerFrozen(value: boolean) {
+  if (!renderer) return;
+  if (frozen === value) return;
+  frozen = value;
+  if (value) {
+    // Render one last frame and read it back immediately: toDataURL is only
+    // guaranteed to see the frame when called synchronously after rendering
+    // (the drawing buffer is cleared after compositing otherwise).
+    renderer.render(scene, projectionMode === "isometric" ? orthoCamera : perspectiveCamera);
+    if (!snapshot) {
+      snapshot = document.createElement("img");
+      snapshot.className = "viewer-snapshot";
+      snapshot.draggable = false;
+      // Sit directly above the canvas in the DOM so the footer toolbar and
+      // dimensions panel (positioned later) still paint on top of it.
+      canvas.parentNode!.insertBefore(snapshot, canvas.nextSibling);
+    }
+    snapshot.src = canvas.toDataURL();
+    snapshot.hidden = false;
+  } else {
+    snapshot!.hidden = true;
+    resize();
+  }
+}
+
 new ResizeObserver(resize).observe(canvas);
 resize();
 

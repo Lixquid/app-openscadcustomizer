@@ -273,6 +273,17 @@ body.divider-dragging {
   touch-action: none;
 }
 
+/* Opaque still frame of the last rendered preview, stretched over the canvas
+   while the divider is being dragged (see setViewerFrozen in src/viewer.ts).
+   A plain <img> does not flicker when resized, unlike a WebGL canvas. */
+.viewer-snapshot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 /* --- Dimensions panel (above the viewer footer toolbar) ------------------ */
 
 /* Small floating readout of the rendered object's size. Shares the left
