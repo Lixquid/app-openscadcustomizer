@@ -307,7 +307,8 @@ export function mountCustomizer(
     for (const tab of tabs) {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = tab;
+      // The default tab's internal id is "parameters"; display it capitalized.
+      button.textContent = tab === "parameters" ? "Parameters" : tab;
       button.addEventListener("click", () => {
         activeTab = tab;
         for (const [name, b] of tabButtons) b.classList.toggle("active", name === tab);
