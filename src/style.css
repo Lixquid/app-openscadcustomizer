@@ -718,7 +718,7 @@ body.divider-dragging {
 /* Toggle that reveals the customizer entries (tab bar + parameters) when
    the model has presets; entries without presets are always shown. */
 .customizer-entries-toggle {
-  margin-top: 0.6rem;
+  margin-top: 1.8rem;
   padding: 0.4rem 0.9rem;
   border: 1px solid var(--border);
   border-radius: 6px;
