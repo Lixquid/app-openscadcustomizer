@@ -191,6 +191,28 @@ export function mountCustomizer(
   container.append(header);
 
   const presets = embedded?.presets ?? [];
+  // Built-in "Initial" preset: restores every parameter to its initial value
+  // in the model's variables. Not created when the model defines its own
+  // "Initial" preset (which then takes precedence), nor when any model preset
+  // has no fields set (besides metadata): applying such an empty preset
+  // already leaves every parameter at its initial value, so the injected
+  // preset would be identical to the first one.
+  const hasEmptyPreset = presets.some((p) => Object.keys(p.values).length === 0);
+  const initialPreset: NormalizedPreset | null =
+    hasEmptyPreset || presets.some((p) => p.name === "Initial")
+      ? null
+      : {
+          name: "Initial",
+          values: Object.fromEntries(params.map((p) => [p.name, p.defaultValue])),
+          metadata: null,
+        };
+  const allPresets: NormalizedPreset[] =
+    initialPreset === null ? presets : [initialPreset, ...presets];
+  /** Resolve a dropdown value to a preset; the built-in Initial is included. */
+  const findPreset = (name: string): NormalizedPreset | undefined =>
+    name === "Initial" && initialPreset !== null
+      ? initialPreset
+      : presets.find((p) => p.name === name);
   if (presets.length > 0) {
     const row = document.createElement("div");
     row.className = "customizer-presets";
@@ -203,8 +225,12 @@ export function mountCustomizer(
     const placeholder = document.createElement("option");
     placeholder.value = "";
     placeholder.textContent = "Select a preset…";
+    // Pure placeholder: shown (in the accent color) on first load, but never
+    // selectable from the dropdown once another option is chosen.
+    placeholder.disabled = true;
+    placeholder.selected = true;
     select.append(placeholder);
-    for (const preset of presets) {
+    for (const preset of allPresets) {
       const option = document.createElement("option");
       option.value = preset.name;
       option.textContent = preset.name;
@@ -219,7 +245,7 @@ export function mountCustomizer(
     select.addEventListener("change", () => {
       updatePlaceholder();
       updatePresetDescription();
-      const preset = presets.find((p) => p.name === select.value);
+      const preset = findPreset(select.value);
       if (preset) applyPreset(preset);
     });
     updatePlaceholder();
@@ -545,7 +571,16 @@ export function mountCustomizer(
   }
 
   resetButton.addEventListener("click", () => {
-    for (const p of params) values[p.name] = p.defaultValue;
+    // Restore the selected preset, or the model's initial values when no
+    // preset is selected (placeholder) or the model has no presets. Unlike
+    // applying a preset, this does not re-baseline the Apply button.
+    const selected = presetSelect ? findPreset(presetSelect.value) : undefined;
+    for (const p of params) {
+      values[p.name] =
+        selected && Object.hasOwn(selected.values, p.name)
+          ? selected.values[p.name]
+          : p.defaultValue;
+    }
     for (const we of widgetEls.values()) we.sync();
     updateApplyButton();
   });
