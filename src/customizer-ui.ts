@@ -32,6 +32,7 @@ export function mountMetadata(
   container: HTMLElement,
 ): boolean {
   container.textContent = "";
+  container.classList.remove("collapsed");
   const meta = embedded?.metadata;
   if (!meta) {
     container.hidden = true;
@@ -39,23 +40,56 @@ export function mountMetadata(
   }
   container.hidden = false;
 
+  // Byline and description can be hidden by clicking the title, collapsing
+  // the section to a single title line. Only possible when there is anything
+  // besides the title to hide.
+  let title: HTMLHeadingElement | null = null;
+  let chevron: HTMLElement | null = null;
   if (meta.title) {
-    const title = document.createElement("h2");
+    title = document.createElement("h2");
     title.className = "metadata-title";
-    title.textContent = meta.title;
-    container.append(title);
+    const titleText = document.createElement("span");
+    titleText.textContent = meta.title;
+    title.append(titleText);
+    // Tabler chevron pointing up while expanded, down while collapsed. The
+    // SVG uses stroke="currentColor" so it follows the title's text color.
+    chevron = document.createElement("span");
+    chevron.className = "metadata-chevron";
+    chevron.innerHTML = chevronUpIcon;
+    title.append(chevron);
   }
+  const collapsible: HTMLElement[] = [];
   if (meta.author || meta.license) {
     const byline = document.createElement("p");
     byline.className = "metadata-byline";
     byline.textContent = [meta.author, meta.license].filter(Boolean).join(" · ");
-    container.append(byline);
+    collapsible.push(byline);
   }
   if (meta.description) {
     const desc = document.createElement("p");
     desc.className = "metadata-description";
     appendWithLineBreaks(desc, meta.description);
-    container.append(desc);
+    collapsible.push(desc);
+  }
+  container.append(title!, ...collapsible);
+  if (title && chevron && collapsible.length > 0) {
+    title.classList.add("collapsible");
+    title.setAttribute("role", "button");
+    title.setAttribute("tabindex", "0");
+    title.setAttribute("aria-expanded", "true");
+    const setCollapsed = (collapsed: boolean) => {
+      container.classList.toggle("collapsed", collapsed);
+      chevron!.innerHTML = collapsed ? chevronDownIcon : chevronUpIcon;
+      title!.setAttribute("aria-expanded", String(!collapsed));
+    };
+    const toggle = () => setCollapsed(!container.classList.contains("collapsed"));
+    title.addEventListener("click", toggle);
+    title.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        toggle();
+      }
+    });
   }
   return true;
 }

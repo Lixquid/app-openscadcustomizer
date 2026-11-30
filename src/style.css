@@ -631,6 +631,35 @@ body.divider-dragging {
   letter-spacing: 0.05em;
 }
 
+/* Clickable variant: clicking the title collapses the section to a single
+   title line. Spread across the full width so a click anywhere on the line
+   toggles, with the chevron pushed to the right edge. */
+.metadata-title.collapsible {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.metadata-title.collapsible:hover {
+  color: var(--text);
+}
+
+/* Injected Tabler chevron (up while expanded, down while collapsed); sized
+   off the title, inheriting its text color via stroke="currentColor". */
+.metadata-chevron svg {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Collapsed: hide everything except the title line. */
+#metadata-section.collapsed .metadata-byline,
+#metadata-section.collapsed .metadata-description {
+  display: none;
+}
+
 .metadata-description {
   margin: 0.25rem 0 0;
   color: var(--text);
