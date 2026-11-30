@@ -6,7 +6,7 @@
 
 import type { CustomizerModel, DropdownOption, Param, ParamValue } from "./customizer";
 import type { EmbeddedCustomizer, NormalizedPreset } from "./embedded-customizer";
-import { chevronDownIcon, chevronUpIcon } from "./icons";
+import { arrowBackUpIcon, chevronDownIcon, chevronUpIcon } from "./icons";
 
 export interface CustomizerPanel {
   /** Current edited values, keyed by parameter name. */
@@ -122,27 +122,40 @@ export function mountCustomizer(
 
   const values: Record<string, ParamValue> = {};
   for (const p of params) values[p.name] = p.defaultValue;
+  /** The "preset or default" baseline: updated only by preset selection and
+   *  Reset, never by Apply. Drives the modified indicator, the per-field
+   *  revert buttons, and the Reset button. */
   const defaults: Record<string, ParamValue> = { ...values };
+  /** Values reflected by the currently rendered model, updated by Apply and
+   *  preset selection. The Apply button compares against this. */
+  const applied: Record<string, ParamValue> = { ...values };
 
   const widgetEls = new Map<Param, WidgetElement>();
+  // Value equality for scalars and vectors (vectors are compared by value so
+  // reverting or re-entering the same components clears the modified state).
+  const valueEquals = (a: ParamValue, b: ParamValue) => {
+    if (Array.isArray(a) && Array.isArray(b))
+      return a.length === b.length && a.every((x, i) => x === b[i]);
+    return a === b;
+  };
 
-  // The Apply button is only enabled while any value differs from its default.
+  // The Apply button is only enabled while any value differs from the
+  // rendered model (i.e. there is something to apply).
   let dirty = false;
   let busy = false;
   // Present when the model embeds a customizer block with presets.
   let presetSelect: HTMLSelectElement | null = null;
-  const isDirty = () =>
-    params.some((p) => {
-      const v = values[p.name];
-      const d = defaults[p.name];
-      if (Array.isArray(v) && Array.isArray(d))
-        return v.length !== d.length || v.some((x, i) => x !== d[i]);
-      return v !== d;
-    });
+  /** Whether the field differs from the preset or default it came from. */
+  const isParamModified = (p: Param) => !valueEquals(values[p.name], defaults[p.name]);
+  const isDirty = () => params.some((p) => !valueEquals(values[p.name], applied[p.name]));
+  // Refresh callbacks for the rows currently in the DOM, keyed by parameter.
+  // Cleared and rebuilt by showTab since rows are rebuilt on every tab switch.
+  const rowUpdaters = new Map<Param, () => void>();
   const updateApplyButton = () => {
     dirty = isDirty();
     renderButton.disabled = busy || !dirty;
     renderButton.title = dirty ? "Apply changes" : "No changes to apply";
+    for (const update of rowUpdaters.values()) update();
   };
 
   /**
@@ -161,7 +174,12 @@ export function mountCustomizer(
         : p.defaultValue;
     }
     for (const we of widgetEls.values()) we.sync();
-    for (const p of params) defaults[p.name] = values[p.name];
+    // The preset becomes the new preset/default baseline; the model re-renders
+    // with the preset values, so they are the applied values too.
+    for (const p of params) {
+      defaults[p.name] = values[p.name];
+      applied[p.name] = values[p.name];
+    }
     updateApplyButton();
     onRender();
   }
@@ -185,9 +203,10 @@ export function mountCustomizer(
   renderButton.textContent = "Apply";
   renderButton.disabled = true;
   renderButton.addEventListener("click", () => {
-    // Treat the current values as the new baseline right away, so the
-    // button disables immediately until another field is changed.
-    for (const p of params) defaults[p.name] = values[p.name];
+    // The rendered model now reflects the form's values. This does not touch
+    // the preset/default baseline, so fields changed away from the preset or
+    // default keep their modified highlight and revert buttons.
+    for (const p of params) applied[p.name] = values[p.name];
     updateApplyButton();
     onRender();
   });
@@ -541,10 +560,40 @@ export function mountCustomizer(
     // (see ParameterVirtualWidget.cc setDescription).
     label.textContent = param.name.replace(/_+/g, " ");
 
+    // A single field changed away from the baseline (the selected preset, or
+    // the default/initial values) marks the row: the label turns orange and a
+    // revert button appears next to it, restoring just this field.
+    const revertButton = document.createElement("button");
+    revertButton.type = "button";
+    revertButton.className = "param-revert";
+    revertButton.innerHTML = arrowBackUpIcon;
+    revertButton.title = `Revert “${param.name}” to the preset or default value`;
+    revertButton.addEventListener("click", () => {
+      // Restore the baseline value (the same one Reset restores to). This
+      // only changes the form: rendering stays on the explicit Apply button,
+      // which will be re-enabled because the values differ from the last
+      // applied ones.
+      values[param.name] = defaults[param.name];
+      widgetEls.get(param)?.sync();
+      updateApplyButton();
+    });
+    const updateRow = () => {
+      const modified = isParamModified(param);
+      row.classList.toggle("modified", modified);
+      revertButton.hidden = !modified;
+      revertButton.tabIndex = modified ? 0 : -1;
+    };
+    revertButton.hidden = true;
+
     const isCheckbox = el instanceof HTMLInputElement && el.type === "checkbox";
+    // Label and revert button share a flex row; the label keeps its own flex
+    // layout for the checkbox widget.
+    const labelRow = document.createElement("div");
+    labelRow.className = "param-label-row";
+    labelRow.append(label, revertButton);
     if (isCheckbox) {
       label.prepend(el);
-      row.append(label);
+      row.append(labelRow);
     } else {
       // Point the label at the actual input so clicking it focuses/activates
       // the field. Widgets that return a wrapper div (sliders, vectors) need
@@ -553,7 +602,7 @@ export function mountCustomizer(
         ? el
         : el.querySelector<HTMLInputElement | HTMLSelectElement>("input, select");
       if (field?.id) label.htmlFor = field.id;
-      row.append(label);
+      row.append(labelRow);
       el.classList.add("param-input");
       row.append(el);
     }
@@ -564,11 +613,14 @@ export function mountCustomizer(
       desc.textContent = param.description;
       row.append(desc);
     }
+    rowUpdaters.set(param, updateRow);
+    updateRow();
     return row;
   }
 
   function showTab() {
     body.textContent = "";
+    rowUpdaters.clear();
     // Parameters of the active tab (globals first) render as plain rows in
     // declaration order.
     const visible = [...globalParams, ...tabParams.filter((p) => p.tab === activeTab)];

@@ -8,6 +8,7 @@
   --accent: #4c8dff;
   --error: #ff6b6b;
   --warning: #ffcc4d;
+  --modified: #ff9248;
 }
 
 * {
@@ -852,12 +853,59 @@ body.divider-dragging {
   border-bottom: none;
 }
 
+.param-label-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.2rem;
+}
+
 .param-label {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   font-size: 0.9rem;
   font-weight: 600;
+  flex: 1;
+  min-width: 0;
+}
+
+/* A field changed from the baseline (preset or default) shows an orange
+   label; reverting it (or resetting all fields) clears the highlight. */
+.param-row.modified .param-label {
+  color: var(--modified);
+}
+
+/* Per-field revert button: icon-only, next to the label. Invisible (not
+   merely transparent) while the field matches its baseline so it cannot be
+   focused or clicked by accident. */
+.param-revert {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+  flex: none;
+}
+
+.param-revert:hover {
+  color: var(--modified);
+  border-color: var(--modified);
+}
+
+.param-revert svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.param-revert[hidden] {
+  display: none;
 }
 
 .param-label input[type="checkbox"] {

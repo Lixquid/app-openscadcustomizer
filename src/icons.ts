@@ -20,6 +20,11 @@ import chevronDownIcon from "@tabler/icons/outline/chevron-down.svg?raw";
 import chevronUpIcon from "@tabler/icons/outline/chevron-up.svg?raw";
 import alertTriangleIcon from "@tabler/icons/outline/alert-triangle.svg?raw";
 import banIcon from "@tabler/icons/outline/ban.svg?raw";
+import arrowBackUpIcon from "@tabler/icons/outline/arrow-back-up.svg?raw";
+
+/** Arrow going back — reverts a single customizer field to its baseline
+ *  (selected preset or default) value. */
+export { arrowBackUpIcon };
 
 /** Warning triangle — marks warning lines in the output log and the
  *  warning count badge on the Output pane toggle. */
