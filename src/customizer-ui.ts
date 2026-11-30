@@ -577,17 +577,17 @@ export function mountCustomizer(
 
   resetButton.addEventListener("click", () => {
     // Restore the selected preset, or the model's initial values when no
-    // preset is selected (placeholder) or the model has no presets. Unlike
-    // applying a preset, this does not re-baseline the Apply button.
+    // preset is selected (placeholder) or the model has no presets. Reset
+    // applies immediately: the restored values become the new baseline and
+    // the model re-renders, exactly like the Apply button.
     const selected = presetSelect ? findPreset(presetSelect.value) : undefined;
-    for (const p of params) {
-      values[p.name] =
-        selected && Object.hasOwn(selected.values, p.name)
-          ? selected.values[p.name]
-          : p.defaultValue;
-    }
-    for (const we of widgetEls.values()) we.sync();
-    updateApplyButton();
+    applyPreset(
+      selected ?? {
+        name: "Initial",
+        values: Object.fromEntries(params.map((p) => [p.name, p.defaultValue])),
+        metadata: null,
+      },
+    );
   });
 
   tabButtons.get(activeTab)?.classList.add("active");
