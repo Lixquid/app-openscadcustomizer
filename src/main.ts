@@ -11,6 +11,7 @@ import {
   setProjectionMode,
   getProjectionMode,
   toggleDimensionsPanel,
+  toggleGridLabels,
   previewAvailable,
   setViewerFrozen,
   type ProjectionMode,
@@ -462,6 +463,14 @@ const dimensionsToggle =
   document.querySelector<HTMLButtonElement>("#viewer-footer button[data-panel='dimensions']");
 dimensionsToggle?.addEventListener("click", () => {
   dimensionsToggle.classList.toggle("active", toggleDimensionsPanel());
+});
+
+// Major grid labels toggle: shows or hides the mm text labels along the grid
+// edges. The button mirrors the label state via the shared `active` styling.
+const gridLabelsToggle =
+  document.querySelector<HTMLButtonElement>("#viewer-footer button[data-panel='grid-labels']");
+gridLabelsToggle?.addEventListener("click", () => {
+  gridLabelsToggle.classList.toggle("active", toggleGridLabels());
 });
 
 // --- Render worker -----------------------------------------------------------

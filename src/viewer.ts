@@ -173,6 +173,62 @@ scene.add(sun);
 const modelGroup = new THREE.Group();
 scene.add(modelGroup);
 
+/** Major grid lines; tracked so their GPU buffers can be freed. */
+const gridMajorLines: THREE.LineSegments[] = [];
+
+/** Dimension labels along the grid edges; tracked so their GPU resources can be freed. */
+const gridLabels: THREE.Sprite[] = [];
+
+/** Whether the major grid lines' text labels should currently be shown. */
+let gridLabelsVisible = true;
+
+/** Toggle the major grid lines' text labels, returning the new state. */
+export function toggleGridLabels(): boolean {
+  gridLabelsVisible = !gridLabelsVisible;
+  for (const sprite of gridLabels) sprite.visible = gridLabelsVisible;
+  return gridLabelsVisible;
+}
+
+/** Free the GPU resources of the major grid lines and edge labels. */
+function clearGridMajorLines() {
+  for (const line of gridMajorLines) {
+    line.geometry.dispose();
+    (line.material as THREE.LineBasicMaterial).dispose();
+  }
+  gridMajorLines.length = 0;
+  for (const sprite of gridLabels) {
+    sprite.material.map?.dispose();
+    sprite.material.dispose();
+  }
+  gridLabels.length = 0;
+}
+
+/**
+ * Build a camera-facing text label as a sprite. The text is rendered into an
+ * offscreen canvas once; the texture is disposed when the grid is rebuilt.
+ */
+function makeGridLabel(text: string, worldHeight: number): THREE.Sprite {
+  const font = "600 96px system-ui, sans-serif";
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d")!;
+  ctx.font = font;
+  const pad = 24;
+  canvas.width = Math.ceil(ctx.measureText(text).width) + pad * 2;
+  canvas.height = 128;
+  // Assigning canvas.width reset the 2D context state, including the font.
+  ctx.font = font;
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#8b95a8";
+  ctx.fillText(text, pad, canvas.height / 2);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }),
+  );
+  sprite.scale.set((worldHeight * canvas.width) / canvas.height, worldHeight, 1);
+  return sprite;
+}
+
 function resize() {
   // Ignore resizes while frozen: the snapshot image covers the canvas, so
   // there is nothing to keep in sync until the drag ends.
@@ -237,6 +293,7 @@ renderer?.setAnimationLoop(() => {
 
 /** Remove any previously displayed model. */
 export function clearModel() {
+  clearGridMajorLines();
   modelGroup.clear();
   dimensionsPanel.hidden = true;
 }
@@ -271,21 +328,100 @@ function frameModel(bbox: THREE.Box3) {
   orthoControls.update();
 
   // Scale the grid helper to the model, with square cells that are always a
-  // power of ten (1mm, 10mm, 100mm, ...) based on the model size.
+  // power of ten (1mm, 10mm, 100mm, ...) based on the model size. The cell
+  // count is kept even so that, with the grid centred on the model (which
+  // geometry.center() puts at the origin), every grid line lands on a whole
+  // multiple of the cell size rather than on a half-cell offset.
   const cell = Math.pow(10, Math.floor(Math.log10(maxDim)) - 1);
-  const gridSize = Math.ceil((maxDim * 2) / cell) * cell;
+  const gridSize = Math.ceil((maxDim * 2) / (cell * 2)) * cell * 2;
   const grid = new THREE.GridHelper(
     gridSize,
     gridSize / cell,
-    0x3a4150,
+    0x5f6b81,
     0x2b303a,
   );
-  grid.position.set(center.x, bbox.min.y, center.z);
+  // Snap the grid to whole cell multiples so its lines fall on round world
+  // positions even if the model centre isn't exactly at the origin.
+  grid.position.set(
+    Math.round(center.x / cell) * cell,
+    bbox.min.y,
+    Math.round(center.z / cell) * cell,
+  );
   modelGroup.add(grid);
+
+  // Lines on top of the grid, styled exactly like the central axis lines,
+  // mark round increments in world space (multiples of the minor cell by
+  // 5/10/20/50/...), chosen so there are roughly four of them per axis. For
+  // example with 1mm cells and a ~80mm span this lands on every 10mm.
+  const cells = gridSize / cell;
+  let majorEvery = 10;
+  for (const multiple of [5, 10, 20, 50, 100, 200, 500, 1000]) {
+    majorEvery = multiple;
+    // Edge positions are skipped, so the number of major lines per axis is
+    // roughly cells / multiple; keep it at five or fewer (roughly four plus
+    // the central axis line).
+    if (Math.floor((cells - 1) / multiple) <= 5) break;
+  }
+  if (cells >= majorEvery) {
+    const half = gridSize / 2;
+    const spacing = majorEvery * cell;
+    const points: number[] = [];
+    // Major lines sit at world positions that are whole multiples of the
+    // spacing (e.g. -20mm, -10mm, 10mm, 20mm), so they never depend on where
+    // the grid's outer edges happen to fall. Lines at the very edges and at
+    // the middle are skipped: the former would hug the grid's border and the
+    // latter is already marked by the central axis lines.
+    for (let k = Math.ceil(-half / spacing); k * spacing < half; k++) {
+      const p = k * spacing;
+      if (p <= -half || k === 0) continue;
+      points.push(p, 0, -half, p, 0, half); // parallel to Z
+      points.push(-half, 0, p, half, 0, p); // parallel to X
+    }
+    // A plain 1px line, styled exactly like the grid's central axis lines.
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(points, 3),
+    );
+    const major = new THREE.LineSegments(
+      geometry,
+      new THREE.LineBasicMaterial({ color: 0x3a4150 }),
+    );
+    // Lift a hair above the grid plane so the major lines don't z-fight
+    // with the coincident thin grid lines underneath them.
+    major.position.y = maxDim * 0.001;
+    grid.add(major);
+    gridMajorLines.push(major);
+
+    // Dimension labels along two grid edges, one per major line, giving the
+    // position of that line in mm (e.g. "10mm", "-20mm"). X-axis labels run
+    // along the front edge, Z-axis labels along the left edge; both sit just
+    // outside the grid so they never hide behind the model. Sized relative
+    // to the spacing between labeled lines so they never overlap.
+    const labelHeight = Math.max(spacing * 0.15, maxDim * 0.01);
+    const labelY = maxDim * 0.002 + labelHeight / 2;
+    const labelOffset = half + labelHeight * 0.6;
+    const fmtMm = (v: number) => `${parseFloat(v.toFixed(3))}mm`;
+    for (let k = Math.ceil(-half / spacing); k * spacing < half; k++) {
+      const p = k * spacing;
+      if (p <= -half || k === 0) continue;
+      const xLabel = makeGridLabel(fmtMm(p), labelHeight);
+      xLabel.position.set(p, labelY, labelOffset);
+      xLabel.visible = gridLabelsVisible;
+      grid.add(xLabel);
+      gridLabels.push(xLabel);
+      const zLabel = makeGridLabel(fmtMm(p), labelHeight);
+      zLabel.position.set(-labelOffset, labelY, p);
+      zLabel.visible = gridLabelsVisible;
+      grid.add(zLabel);
+      gridLabels.push(zLabel);
+    }
+  }
 }
 
 /** Display binary or ASCII STL data. */
 export function showStl(data: ArrayBuffer) {
+  clearGridMajorLines();
   modelGroup.clear();
   const geometry = new STLLoader().parse(data);
   geometry.center();

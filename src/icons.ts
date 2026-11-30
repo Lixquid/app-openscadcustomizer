@@ -15,6 +15,7 @@ import viewBackIcon from "./icons/view-back.svg?raw";
 import perspectiveIcon from "@tabler/icons/outline/perspective.svg?raw";
 import cubeIcon from "@tabler/icons/outline/cube.svg?raw";
 import dimensionsIcon from "@tabler/icons/outline/dimensions.svg?raw";
+import typographyIcon from "@tabler/icons/outline/typography.svg?raw";
 import chevronDownIcon from "@tabler/icons/outline/chevron-down.svg?raw";
 import chevronUpIcon from "@tabler/icons/outline/chevron-up.svg?raw";
 import alertTriangleIcon from "@tabler/icons/outline/alert-triangle.svg?raw";
@@ -47,4 +48,5 @@ export const viewerFooterIcons: Record<string, string> = {
   perspective: perspectiveIcon,
   isometric: cubeIcon,
   dimensions: dimensionsIcon,
+  "grid-labels": typographyIcon,
 };
