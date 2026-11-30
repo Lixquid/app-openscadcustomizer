@@ -65,6 +65,9 @@
       </div>
 
       <nav id="toolbar">
+        <!-- Toggle for the side panel (model metadata + customizer); hidden
+             until a model with metadata or customizer fields is loaded. -->
+        <button type="button" id="info-toggle" hidden title="Toggle Info Panel" aria-pressed="true">Info</button>
         <button id="files-toggle" type="button">Files</button>
         <!-- The warning/error badge icons are injected by main.ts from
              src/icons.ts (Tabler SVGs). -->

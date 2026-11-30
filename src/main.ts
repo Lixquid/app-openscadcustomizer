@@ -49,6 +49,7 @@ const filesList = document.querySelector<HTMLUListElement>("#files-list")!;
 const logSection = document.querySelector<HTMLElement>("#log-section")!;
 const logOutput = document.querySelector<HTMLPreElement>("#log-output")!;
 const workspace = document.querySelector<HTMLElement>("#workspace")!;
+const infoToggle = document.querySelector<HTMLButtonElement>("#info-toggle")!;
 const divider = document.querySelector<HTMLElement>("#divider")!;
 const fileDialog = document.querySelector<HTMLDialogElement>("#file-dialog")!;
 const fileDialogName = document.querySelector<HTMLElement>("#file-dialog-name")!;
@@ -305,10 +306,33 @@ async function applyModel(entryUrl: string, files: Map<string, string>) {
   panel = mountCustomizer(customizerModel, customizeSection, renderCustomized, embedded);
   // The metadata section lives above the customizer in the left panel; it is
   // shown even when the model has no customizer parameters.
-  mountMetadata(embedded, metadataSection);
+  const metadataMounted = mountMetadata(embedded, metadataSection);
+  // The Info toggle only makes sense while the side panel has something to
+  // show: hide it when there is neither metadata nor customizer fields.
+  infoToggle.hidden = !metadataMounted && panel === null;
 
   await runRender(files, mainPath);
 }
+
+// --- Info panel toggle ---------------------------------------------------------
+
+// Whether the side panel (model metadata + customizer) is shown. Defaults to
+// open; the state persists across model loads so it respects the user's
+// choice.
+let infoPanelOpen = true;
+
+/** Reflect the side panel state onto the workspace and the toggle button. */
+function updateInfoPanel() {
+  workspace.classList.toggle("info-hidden", !infoPanelOpen);
+  infoToggle.classList.toggle("active", infoPanelOpen);
+  infoToggle.setAttribute("aria-pressed", String(infoPanelOpen));
+}
+
+infoToggle.addEventListener("click", () => {
+  infoPanelOpen = !infoPanelOpen;
+  updateInfoPanel();
+});
+updateInfoPanel();
 
 // --- Workspace divider (customizer | viewer split) ---------------------------
 

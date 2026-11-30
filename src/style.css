@@ -256,6 +256,19 @@ body.divider-dragging {
   display: none;
 }
 
+/* Side panel hidden through the Info toggle: the viewer takes the full
+   width (and the full height on the stacked narrow-screen layout, where the
+   rule's higher specificity beats the media query's two-row template). */
+#workspace.info-hidden {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+#workspace.info-hidden #divider,
+#workspace.info-hidden #left-panel {
+  display: none;
+}
+
 #viewer-empty {
   position: absolute;
   inset: 0;
