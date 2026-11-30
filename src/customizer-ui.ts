@@ -186,6 +186,9 @@ export function mountCustomizer(
   }
 
   // --- Header -------------------------------------------------------------
+  // With presets the Reset/Apply buttons live in the "Customize Everything"
+  // toggle row instead (see below); only the title stays in the header.
+  const presets = embedded?.presets ?? [];
   const header = document.createElement("div");
   header.className = "customizer-header";
 
@@ -196,7 +199,6 @@ export function mountCustomizer(
   const resetButton = document.createElement("button");
   resetButton.type = "button";
   resetButton.textContent = "Reset";
-  header.append(resetButton);
 
   const renderButton = document.createElement("button");
   renderButton.type = "button";
@@ -211,11 +213,9 @@ export function mountCustomizer(
     updateApplyButton();
     onRender();
   });
-  header.append(renderButton);
-
+  if (presets.length === 0) header.append(resetButton, renderButton);
   container.append(header);
 
-  const presets = embedded?.presets ?? [];
   // Built-in "Initial" preset: restores every parameter to its initial value
   // in the model's variables. Not created when the model defines its own
   // "Initial" preset (which then takes precedence), nor when any model preset
@@ -340,6 +340,10 @@ export function mountCustomizer(
   entries.append(tabBar, body);
   let entriesToggle: HTMLButtonElement | null = null;
   if (presets.length > 0) {
+    // Toggle and the Reset/Apply buttons share one row; the buttons are only
+    // visible while the entries are open, since they act on those fields.
+    const toggleRow = document.createElement("div");
+    toggleRow.className = "customizer-entries-row";
     entriesToggle = document.createElement("button");
     entriesToggle.type = "button";
     entriesToggle.className = "customizer-entries-toggle";
@@ -360,10 +364,16 @@ export function mountCustomizer(
       toggleIcon.innerHTML = open ? chevronUpIcon : chevronDownIcon;
       entriesToggle!.setAttribute("aria-expanded", String(open));
       entriesToggle!.classList.toggle("open", open);
+      // Reset/Apply target the (now-visible) entry fields.
+      resetButton.hidden = !open;
+      renderButton.hidden = !open;
     });
-    container.append(entriesToggle);
     entries.id = "customizer-entries";
     entries.hidden = true;
+    resetButton.hidden = true;
+    renderButton.hidden = true;
+    toggleRow.append(entriesToggle, resetButton, renderButton);
+    container.append(toggleRow);
   }
   container.append(entries);
 

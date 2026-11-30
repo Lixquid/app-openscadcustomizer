@@ -127,6 +127,7 @@ button.secondary:not(:disabled):hover,
 #open-load:not(.primary):not(:disabled):hover,
 #download-stl:not(.primary):not(:disabled):hover,
 .customizer-header button:not(.primary):not(:disabled):hover,
+.customizer-entries-row button:not(.primary):not(.customizer-entries-toggle):not(:disabled):hover,
 #toolbar button:not(:disabled):hover {
   background: color-mix(in srgb, var(--text) 8%, transparent);
   border-color: color-mix(in srgb, var(--border) 50%, var(--text));
@@ -667,7 +668,8 @@ body.divider-dragging {
   letter-spacing: 0.05em;
 }
 
-.customizer-header button {
+.customizer-header button,
+.customizer-entries-row button:not(.customizer-entries-toggle) {
   padding: 0.4rem 0.9rem;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -682,20 +684,30 @@ body.divider-dragging {
   margin-left: auto;
 }
 
-.customizer-header button.primary {
+/* Push the Reset/Apply pair to the right edge of the toggle row: only the
+   first button takes the auto margin, so Reset and Apply sit adjacent with
+   the same 0.75rem gap they had in the panel header. */
+.customizer-entries-row > .customizer-entries-toggle + button {
+  margin-left: auto;
+}
+
+.customizer-header button.primary,
+.customizer-entries-row button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
   font-weight: 600;
 }
 
-.customizer-header button:disabled {
+.customizer-header button:disabled,
+.customizer-entries-row button:not(.customizer-entries-toggle):disabled {
   opacity: 0.6;
   cursor: wait;
 }
 
 /* Apply button when there are no changes to apply: greyed out. */
-.customizer-header button.primary:disabled {
+.customizer-header button.primary:disabled,
+.customizer-entries-row button.primary:disabled {
   background: var(--muted);
   border-color: var(--muted);
   color: color-mix(in srgb, var(--muted) 40%, #fff);
@@ -776,6 +788,19 @@ body.divider-dragging {
   /* Stretch across the rest of the row, after the inline label. */
   flex: 1;
   min-width: 0;
+}
+
+/* Row holding the "Customize Everything" toggle and, while the entries are
+   open, the Reset/Apply buttons. */
+.customizer-entries-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.8rem;
+}
+
+.customizer-entries-row .customizer-entries-toggle {
+  margin-top: 0;
 }
 
 /* Toggle that reveals the customizer entries (tab bar + parameters) when
