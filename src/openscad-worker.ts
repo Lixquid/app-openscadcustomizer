@@ -14,17 +14,16 @@ type OpenSCADModule = any;
 // The Emscripten glue is bundled as a real module; the WebAssembly binary
 // stays in public/openscad/ and is located at runtime via locateFile.
 import OpenSCADFactory from "./vendor/openscad.js";
-import { collectFonts, type LoadedFont } from "./fonts";
+import { collectFonts, FONT_FILES, type LoadedFont } from "./fonts";
 
-/**
- * Fonts bundled under public/fonts/, written into the engine's virtual
- * filesystem at /fonts. The WASM build's built-in fontconfig default config
- * scans that directory, which makes `text()` work with no other setup.
- */
-const FONT_FILES = [
-  "LiberationSans-Regular.ttf",
-  "LiberationSans-Bold.ttf",
-];
+/** Font bytes supplied with a render request. */
+interface RenderRequestFont {
+  /** File name (within /fonts) the TTF should be written to. */
+  filename: string;
+  /** Set for Fontsource fonts: the font= value the TTF was resolved for. */
+  spec?: string;
+  data: Uint8Array;
+}
 
 interface RenderRequest {
   type: "render";
@@ -32,6 +31,12 @@ interface RenderRequest {
   files: Record<string, string>;
   /** Virtual path of the top-level .scad file. */
   mainPath: string;
+  /**
+   * Font TTFs already available on the main thread: the bundled fonts and
+   * the Fontsource TTFs of earlier renders. Written straight into /fonts,
+   * so no font network traffic is needed.
+   */
+  fonts?: RenderRequestFont[];
 }
 
 interface WorkerMessage {
@@ -146,18 +151,43 @@ async function render(request: RenderRequest) {
   } catch {
     // Already exists.
   }
+  // Font bytes supplied by the main thread (bundled fonts plus TTFs reused
+  // from earlier renders) go straight into /fonts with no network traffic.
+  const provided = new Map(
+    (request.fonts ?? []).map((font) => [font.filename, font]),
+  );
+  if (provided.size > 0) {
+    postMessage({
+      type: "log",
+      text: `Reusing ${provided.size} cached font file(s) from the main thread.`,
+    });
+    for (const font of provided.values()) {
+      fs.writeFile(`/fonts/${font.filename}`, font.data);
+    }
+  }
+
   const postLog = (text: string, warning?: boolean) =>
     postMessage({ type: "log", text, warning });
   await Promise.all([
     Promise.all(
       FONT_FILES.map(async (name) => {
+        if (provided.has(name)) return;
         const data = await fetchFont(name);
         if (data) fs.writeFile(`/fonts/${name}`, data);
       }),
     ),
     // Fonts referenced by text() that are not bundled are resolved against
-    // the Fontsource API and downloaded as TTFs.
-    collectFonts(request.files, postLog).then((fonts) => {
+    // the Fontsource API and downloaded as TTFs. Specs covered by the fonts
+    // above are skipped: their TTFs are already in /fonts.
+    collectFonts(
+      request.files,
+      postLog,
+      new Set(
+        [...provided.values()]
+          .filter((font) => font.spec !== undefined)
+          .map((font) => font.spec!),
+      ),
+    ).then((fonts) => {
       for (const font of fonts) fs.writeFile(`/fonts/${font.filename}`, font.data);
       // Hand the TTFs to the main thread so it can expose them in the Files
       // panel; the buffers are transferred after the files are written.

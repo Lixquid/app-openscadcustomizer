@@ -1,6 +1,6 @@
 import "./style.css";
 import { viewerFooterIcons, alertTriangleIcon, banIcon, fontIcon } from "./icons";
-import type { LoadedFont } from "./fonts";
+import { FONT_FILES, type LoadedFont } from "./fonts";
 import { scanImports, resolveImportPath, virtualPathForUrl } from "./deps";
 import { applyValues, parseCustomizer, type CustomizerModel } from "./customizer";
 import { applyEmbeddedCustomizer } from "./embedded-customizer";
@@ -70,6 +70,29 @@ let customizerModel: CustomizerModel | null = null;
 let panel: CustomizerPanel | null = null;
 /** STL of the most recently rendered model, or null when nothing is displayed. */
 let currentStl: ArrayBuffer | null = null;
+
+/**
+ * Bytes of the bundled fonts, fetched once per page load and handed to every
+ * render worker, so the worker never downloads them itself.
+ */
+const bundledFonts = new Map<string, Promise<Uint8Array | null>>();
+function fetchBundledFont(name: string): Promise<Uint8Array | null> {
+  let promise = bundledFonts.get(name);
+  if (!promise) {
+    promise = fetch(`/fonts/${name}`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.arrayBuffer();
+      })
+      .then((buffer) => new Uint8Array(buffer))
+      // Return null on failure: the worker's own fallback fetch then loads
+      // the font (and reports the failure) itself.
+      .catch(() => null);
+    bundledFonts.set(name, promise);
+  }
+  return promise;
+}
+
 let busy = false;
 /** In-flight model download; non-null only while the dialog is loading. */
 let loadAbort: AbortController | null = null;
@@ -574,8 +597,28 @@ function spawnWorker(): Worker {
 }
 
 /** Run a render in the worker, resolving when the STL is displayed. */
-function renderModel(files: Record<string, string>, path: string): Promise<void> {
-  return new Promise((resolve, reject) => {
+async function renderModel(files: Record<string, string>, path: string): Promise<void> {
+  // Hand the worker every font byte already available on the main thread:
+  // the bundled fonts (fetched once per page load) and the TTFs of earlier
+  // renders of this model. Copies are transferred so the entries kept here
+  // for the Files panel stay usable.
+  const providedFonts: { filename: string; spec?: string; data: Uint8Array }[] = [];
+  const transfers: ArrayBuffer[] = [];
+  for (const name of FONT_FILES) {
+    const data = await fetchBundledFont(name);
+    if (data) {
+      const copy = data.slice();
+      providedFonts.push({ filename: name, data: copy });
+      transfers.push(copy.buffer as ArrayBuffer);
+    }
+  }
+  for (const font of loadedFonts.values()) {
+    const copy = font.data.slice();
+    providedFonts.push({ filename: font.filename, spec: font.spec, data: copy });
+    transfers.push(copy.buffer as ArrayBuffer);
+  }
+
+  await new Promise<void>((resolve, reject) => {
     clearModel();
     logOutput.textContent = "";
     loggedErrors = 0;
@@ -594,8 +637,12 @@ function renderModel(files: Record<string, string>, path: string): Promise<void>
       if (type === "log") {
         appendLog(text, error, warning);
       } else if (type === "fonts") {
-        // The worker fetched TTFs for `text()`; list them in the Files panel.
-        loadedFonts = new Map(fonts.map((font: LoadedFont) => [font.filename, font]));
+        // The worker fetched TTFs for `text()`; keep them for the next render
+        // (so their bytes can be reused) and list them in the Files panel.
+        // Fonts already provided with the request stay in the map.
+        for (const font of fonts as LoadedFont[]) {
+          loadedFonts.set(font.filename, font);
+        }
         updateFontEntries();
       } else if (type === "done") {
         w.terminate();
@@ -615,7 +662,10 @@ function renderModel(files: Record<string, string>, path: string): Promise<void>
       w.terminate();
       reject(new Error(e.message || "Worker error"));
     };
-    w.postMessage({ type: "render", files, mainPath: path });
+    w.postMessage(
+      { type: "render", files, mainPath: path, fonts: providedFonts },
+      transfers,
+    );
   });
 }
 
