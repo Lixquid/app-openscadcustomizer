@@ -543,6 +543,13 @@ body.divider-dragging {
   color: var(--muted);
 }
 
+#files-list li .font-icon svg {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}
+
 /* --- OpenSCAD output ----------------------------------------------------- */
 
 #log-output {

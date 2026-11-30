@@ -14,7 +14,7 @@ type OpenSCADModule = any;
 // The Emscripten glue is bundled as a real module; the WebAssembly binary
 // stays in public/openscad/ and is located at runtime via locateFile.
 import OpenSCADFactory from "./vendor/openscad.js";
-import { collectFonts } from "./fonts";
+import { collectFonts, type LoadedFont } from "./fonts";
 
 /**
  * Fonts bundled under public/fonts/, written into the engine's virtual
@@ -35,12 +35,14 @@ interface RenderRequest {
 }
 
 interface WorkerMessage {
-  type: "log" | "done" | "error";
+  type: "log" | "done" | "error" | "fonts";
   text?: string;
   error?: boolean;
   warning?: boolean;
   stl?: ArrayBuffer;
   message?: string;
+  /** Fonts downloaded from Fontsource for the current render. */
+  fonts?: LoadedFont[];
 }
 
 function postMessage(message: WorkerMessage, transfer?: Transferable[]) {
@@ -157,6 +159,11 @@ async function render(request: RenderRequest) {
     // the Fontsource API and downloaded as TTFs.
     collectFonts(request.files, postLog).then((fonts) => {
       for (const font of fonts) fs.writeFile(`/fonts/${font.filename}`, font.data);
+      // Hand the TTFs to the main thread so it can expose them in the Files
+      // panel; the buffers are transferred after the files are written.
+      if (fonts.length > 0) {
+        postMessage({ type: "fonts", fonts }, fonts.map((font) => font.data.buffer as ArrayBuffer));
+      }
     }),
   ]);
 

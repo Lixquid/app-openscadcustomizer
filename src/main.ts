@@ -1,5 +1,6 @@
 import "./style.css";
-import { viewerFooterIcons, alertTriangleIcon, banIcon } from "./icons";
+import { viewerFooterIcons, alertTriangleIcon, banIcon, fontIcon } from "./icons";
+import type { LoadedFont } from "./fonts";
 import { scanImports, resolveImportPath, virtualPathForUrl } from "./deps";
 import { applyValues, parseCustomizer, type CustomizerModel } from "./customizer";
 import { applyEmbeddedCustomizer } from "./embedded-customizer";
@@ -58,6 +59,11 @@ const fileDialogClose = document.querySelector<HTMLButtonElement>("#file-dialog-
 
 /** Fetched dependency tree of the current model (URL -> source text). */
 let loadedFiles: Map<string, string> | null = null;
+/**
+ * Font TTFs downloaded for the current model (filename -> font). Reported by
+ * the render worker and exposed in the Files panel next to the source files.
+ */
+let loadedFonts = new Map<string, LoadedFont>();
 let mainUrl: string | null = null;
 let mainPath: string | null = null;
 let customizerModel: CustomizerModel | null = null;
@@ -300,6 +306,8 @@ async function applyModel(entryUrl: string, files: Map<string, string>) {
     );
     filesList.append(li);
   }
+  // Any previously listed fonts belonged to the previous model.
+  loadedFonts = new Map();
 
   // Only the directly downloaded (entry) file exposes parameters.
   customizerModel = parseCustomizer(files.get(entryUrl)!);
@@ -444,8 +452,55 @@ function openFileDialog(url: string) {
   fileDialog.showModal();
 }
 
+/**
+ * Rebuild the font entries at the end of the Files panel. Fonts are fetched
+ * by the render worker (they are looked up while resolving `text()` calls),
+ * so the list fills in while a render is running.
+ */
+function updateFontEntries() {
+  filesList.querySelectorAll("li[data-font]").forEach((li) => li.remove());
+  for (const font of loadedFonts.values()) {
+    const li = document.createElement("li");
+    li.dataset.font = font.filename;
+    li.title = `Downloaded for font="${font.spec}" — click to save the TTF`;
+    li.append(
+      Object.assign(document.createElement("span"), {
+        className: "font-icon",
+        innerHTML: fontIcon,
+      }),
+      font.url,
+      Object.assign(document.createElement("span"), {
+        className: "bytes",
+        textContent: `${font.data.byteLength} bytes`,
+      }),
+    );
+    filesList.append(li);
+  }
+}
+
+/** Save a fetched font TTF to the user's local file system. */
+function downloadFont(filename: string) {
+  const font = loadedFonts.get(filename);
+  if (!font) return;
+  // data wraps its own ArrayBuffer (transferred from the worker).
+  const blob = new Blob([font.data.buffer as ArrayBuffer], { type: "font/ttf" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 filesList.addEventListener("click", (event) => {
-  const li = event.target instanceof Element ? event.target.closest("li[data-url]") : null;
+  if (!(event.target instanceof Element)) return;
+  // Font entries download their TTF; regular entries open the source dialog.
+  const fontLi = event.target.closest("li[data-font]");
+  if (fontLi instanceof HTMLLIElement) {
+    downloadFont(fontLi.dataset.font!);
+    return;
+  }
+  const li = event.target.closest("li[data-url]");
   if (li instanceof HTMLLIElement && li.dataset.url) {
     openFileDialog(li.dataset.url);
   }
@@ -535,9 +590,13 @@ function renderModel(files: Record<string, string>, path: string): Promise<void>
 
     const w = spawnWorker();
     w.onmessage = (event) => {
-      const { type, text, error, warning, stl, message } = event.data;
+      const { type, text, error, warning, stl, message, fonts } = event.data;
       if (type === "log") {
         appendLog(text, error, warning);
+      } else if (type === "fonts") {
+        // The worker fetched TTFs for `text()`; list them in the Files panel.
+        loadedFonts = new Map(fonts.map((font: LoadedFont) => [font.filename, font]));
+        updateFontEntries();
       } else if (type === "done") {
         w.terminate();
         currentStl = stl;

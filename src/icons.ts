@@ -55,3 +55,6 @@ export const viewerFooterIcons: Record<string, string> = {
   dimensions: dimensionsIcon,
   "grid-labels": typographyIcon,
 };
+
+/** Typography glyph — marks fetched font downloads in the Files panel. */
+export const fontIcon = typographyIcon;

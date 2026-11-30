@@ -230,6 +230,8 @@ export interface LoadedFont {
   filename: string;
   /** The original font= value from the source. */
   spec: string;
+  /** Fontsource URL the TTF was downloaded from. */
+  url: string;
   data: Uint8Array;
 }
 
@@ -279,7 +281,7 @@ export async function collectFonts(
         }
         const filename = `${detail.id}-${variant.weight}-${variant.styleKey}.ttf`;
         const data = new Uint8Array(await response.arrayBuffer());
-        loaded.set(spec, { filename, spec, data });
+        loaded.set(spec, { filename, spec, url: variant.url, data });
         log(
           `Loaded font "${spec}" as ${filename} (${data.length} bytes, ${variant.url})`,
         );
