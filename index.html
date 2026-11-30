@@ -62,7 +62,9 @@
 
       <nav id="toolbar">
         <button id="files-toggle" type="button">Files</button>
-        <button id="output-toggle" type="button">Output<span id="output-warnings" class="warning-badge" hidden>⚠ <span id="output-warning-count"></span></span><span id="output-errors" class="error-badge" hidden>🛇 <span id="output-error-count"></span></span></button>
+        <!-- The warning/error badge icons are injected by main.ts from
+             src/icons.ts (Tabler SVGs). -->
+        <button id="output-toggle" type="button">Output<span id="output-warnings" class="warning-badge" hidden><span id="output-warning-count"></span></span><span id="output-errors" class="error-badge" hidden><span id="output-error-count"></span></span></button>
         <div id="status" class="status" hidden></div>
       </nav>
     </div>

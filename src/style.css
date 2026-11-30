@@ -424,6 +424,25 @@ body.divider-dragging {
   font-weight: 600;
 }
 
+/* Tabler SVGs injected into the badges and warning log lines; sized to the
+   surrounding text and baseline-aligned so they sit like glyphs. */
+.warning-badge svg,
+.error-badge svg,
+#log-output .warning-icon svg {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+
+.warning-badge svg,
+.error-badge svg {
+  margin-right: 0.25em;
+}
+
+#log-output .warning-icon svg {
+  margin-right: 0.15em;
+}
+
 #toolbar button.active {
   border-color: var(--accent);
   color: var(--accent);

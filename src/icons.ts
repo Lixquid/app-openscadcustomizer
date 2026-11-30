@@ -16,6 +16,16 @@ import perspectiveIcon from "@tabler/icons/outline/perspective.svg?raw";
 import cubeIcon from "@tabler/icons/outline/cube.svg?raw";
 import chevronDownIcon from "@tabler/icons/outline/chevron-down.svg?raw";
 import chevronUpIcon from "@tabler/icons/outline/chevron-up.svg?raw";
+import alertTriangleIcon from "@tabler/icons/outline/alert-triangle.svg?raw";
+import banIcon from "@tabler/icons/outline/ban.svg?raw";
+
+/** Warning triangle — marks warning lines in the output log and the
+ *  warning count badge on the Output pane toggle. */
+export { alertTriangleIcon };
+
+/** Prohibition sign — marks the error count badge on the Output pane
+ *  toggle. */
+export { banIcon };
 
 /** Chevron pointing down — shown on the customizer toggle while collapsed. */
 export { chevronDownIcon };

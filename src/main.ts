@@ -1,5 +1,5 @@
 import "./style.css";
-import { viewerFooterIcons } from "./icons";
+import { viewerFooterIcons, alertTriangleIcon, banIcon } from "./icons";
 import { scanImports, resolveImportPath, virtualPathForUrl } from "./deps";
 import { applyValues, parseCustomizer, type CustomizerModel } from "./customizer";
 import { applyEmbeddedCustomizer } from "./embedded-customizer";
@@ -122,7 +122,16 @@ function setStatus(text: string, isError = false) {
 
 function appendLog(text: string, isError = false, isWarning = false) {
   const line = document.createElement("span");
-  line.textContent = isWarning ? `⚠ ${text}\n` : text + "\n";
+  if (isWarning) {
+    // Inline Tabler warning triangle; the message itself stays a text node
+    // so model output is never interpreted as HTML.
+    const icon = document.createElement("span");
+    icon.className = "warning-icon";
+    icon.innerHTML = alertTriangleIcon;
+    line.append(icon, ` ${text}\n`);
+  } else {
+    line.textContent = text + "\n";
+  }
   if (isError) line.style.color = "var(--error)";
   if (isWarning) line.classList.add("warning");
   logOutput.appendChild(line);
@@ -345,6 +354,11 @@ divider.addEventListener("lostpointercapture", () => {
 });
 
 // --- Bottom panel toolbar ----------------------------------------------------
+
+// Tabler SVGs for the warning/error count badges on the Output pane toggle
+// (src/icons.ts); they inherit the badge colour via stroke="currentColor".
+outputWarningsBadge.insertAdjacentHTML("afterbegin", alertTriangleIcon);
+outputErrorsBadge.insertAdjacentHTML("afterbegin", banIcon);
 
 type BottomPanelKind = "files" | "output";
 let openBottomPanel: BottomPanelKind | null = null;
