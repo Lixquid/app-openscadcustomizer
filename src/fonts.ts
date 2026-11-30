@@ -67,6 +67,22 @@ function openCache(): Promise<Cache | null> {
   return cachePromise;
 }
 
+/**
+ * Delete every entry in the font cache: Fontsource API responses, downloaded
+ * TTFs and negative (failed lookup) results. Also drops the cached handle so
+ * the next open recreates the cache from scratch. Best-effort: when Cache
+ * Storage is unavailable or deletion fails, fetching still works as before.
+ */
+export async function purgeFontCache(): Promise<void> {
+  cachePromise = null;
+  try {
+    if (typeof caches === "undefined") return;
+    await caches.delete(CACHE_NAME);
+  } catch {
+    // Ignored: stale entries only cost traffic, correctness is unaffected.
+  }
+}
+
 /** Read an entry written by cachePut: the body plus its storage timestamp. */
 async function cacheGet(
   url: string,

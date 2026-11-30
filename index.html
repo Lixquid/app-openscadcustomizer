@@ -54,7 +54,10 @@
 
       <div id="bottom-panel" hidden>
         <section id="files-section" hidden>
-          <h2>Fetched files</h2>
+          <header>
+            <h2>Fetched files</h2>
+            <button type="button" id="purge-cache" title="Purge the font / asset cache" aria-label="Purge the font / asset cache">Purge cache</button>
+          </header>
           <ul id="files-list"></ul>
         </section>
 
@@ -76,6 +79,14 @@
       </nav>
     </div>
 
+    <dialog id="confirm-dialog">
+      <h2 id="confirm-dialog-title"></h2>
+      <p id="confirm-dialog-message"></p>
+      <div class="dialog-buttons">
+        <button id="confirm-dialog-cancel" type="button" class="secondary">Cancel</button>
+        <button id="confirm-dialog-ok" type="button" class="primary">Confirm</button>
+      </div>
+    </dialog>
     <dialog id="file-dialog">
       <h2 id="file-dialog-name"></h2>
       <pre id="file-dialog-content" tabindex="0"></pre>

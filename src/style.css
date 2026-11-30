@@ -454,6 +454,34 @@ body.divider-dragging {
   letter-spacing: 0.05em;
 }
 
+/* Panel headers with actions: the button sits at the right edge. */
+#bottom-panel header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+#bottom-panel header h2 {
+  margin-block: 0.25rem;
+  flex: 1;
+}
+
+/* Outlined header action, matching the customizer panel buttons. */
+#bottom-panel header button {
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+#bottom-panel header button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 #toolbar {
   flex: none;
   display: flex;
@@ -620,6 +648,32 @@ body.divider-dragging {
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 1rem;
+}
+
+/* --- Confirmation dialog -------------------------------------------------- */
+
+#confirm-dialog {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  padding: 1.25rem;
+  width: min(420px, 90vw);
+}
+
+#confirm-dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+#confirm-dialog h2 {
+  margin: 0 0 0.85rem;
+  font-size: 1.1rem;
+}
+
+#confirm-dialog p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 /* --- File contents dialog ------------------------------------------------- */

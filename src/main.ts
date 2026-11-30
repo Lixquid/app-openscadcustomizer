@@ -1,6 +1,6 @@
 import "./style.css";
 import { viewerFooterIcons, alertTriangleIcon, banIcon, fontIcon } from "./icons";
-import { FONT_FILES, type LoadedFont } from "./fonts";
+import { FONT_FILES, purgeFontCache, type LoadedFont } from "./fonts";
 import { scanImports, resolveImportPath, virtualPathForUrl } from "./deps";
 import { applyValues, parseCustomizer, type CustomizerModel } from "./customizer";
 import { applyEmbeddedCustomizer } from "./embedded-customizer";
@@ -46,6 +46,7 @@ const outputWarningsCount = document.querySelector<HTMLElement>("#output-warning
 const outputErrorsBadge = document.querySelector<HTMLElement>("#output-errors")!;
 const outputErrorsCount = document.querySelector<HTMLElement>("#output-error-count")!;
 const filesSection = document.querySelector<HTMLElement>("#files-section")!;
+const purgeCacheButton = document.querySelector<HTMLButtonElement>("#purge-cache")!;
 const filesList = document.querySelector<HTMLUListElement>("#files-list")!;
 const logSection = document.querySelector<HTMLElement>("#log-section")!;
 const logOutput = document.querySelector<HTMLPreElement>("#log-output")!;
@@ -56,6 +57,11 @@ const fileDialog = document.querySelector<HTMLDialogElement>("#file-dialog")!;
 const fileDialogName = document.querySelector<HTMLElement>("#file-dialog-name")!;
 const fileDialogContent = document.querySelector<HTMLPreElement>("#file-dialog-content")!;
 const fileDialogClose = document.querySelector<HTMLButtonElement>("#file-dialog-close")!;
+const confirmDialog = document.querySelector<HTMLDialogElement>("#confirm-dialog")!;
+const confirmDialogTitle = document.querySelector<HTMLElement>("#confirm-dialog-title")!;
+const confirmDialogMessage = document.querySelector<HTMLElement>("#confirm-dialog-message")!;
+const confirmDialogCancel = document.querySelector<HTMLButtonElement>("#confirm-dialog-cancel")!;
+const confirmDialogOk = document.querySelector<HTMLButtonElement>("#confirm-dialog-ok")!;
 
 /** Fetched dependency tree of the current model (URL -> source text). */
 let loadedFiles: Map<string, string> | null = null;
@@ -530,6 +536,52 @@ filesList.addEventListener("click", (event) => {
 });
 
 fileDialogClose.addEventListener("click", () => fileDialog.close());
+
+/**
+ * Ask the user for confirmation via the confirm dialog. Resolves to true
+ * when the confirm button is pressed, false on cancel or dismissal (Esc).
+ */
+function askConfirm(title: string, message: string, okLabel = "Confirm"): Promise<boolean> {
+  confirmDialogTitle.textContent = title;
+  confirmDialogMessage.textContent = message;
+  confirmDialogOk.textContent = okLabel;
+  return new Promise((resolve) => {
+    confirmDialog.addEventListener("close", () => resolve(false), { once: true });
+    confirmDialog.addEventListener(
+      "confirmed",
+      () => resolve(true),
+      { once: true },
+    );
+    confirmDialog.showModal();
+  });
+}
+
+/** Close the confirm dialog, signalling that the action was confirmed. */
+function acceptConfirm() {
+  confirmDialog.dispatchEvent(new Event("confirmed"));
+  confirmDialog.close();
+}
+
+confirmDialogOk.addEventListener("click", acceptConfirm);
+confirmDialogCancel.addEventListener("click", () => confirmDialog.close());
+
+/**
+ * Purge the font / asset cache (Fontsource lookups, TTFs and failures) and
+ * forget every font this page has fetched, so the next render downloads
+ * everything again.
+ */
+purgeCacheButton.addEventListener("click", async () => {
+  const confirmed = await askConfirm(
+    "Purge cache",
+    "Delete all cached font lookups and downloaded fonts? The next render will fetch them again.",
+    "Purge",
+  );
+  if (!confirmed) return;
+  void purgeFontCache();
+  bundledFonts.clear();
+  loadedFonts = new Map();
+  updateFontEntries();
+});
 
 fileDialog.addEventListener("click", (event) => {
   // Clicking the backdrop (outside the dialog box) closes the dialog.
