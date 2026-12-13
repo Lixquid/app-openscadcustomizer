@@ -518,6 +518,24 @@ body.divider-dragging {
   font-weight: 600;
 }
 
+/* While the current model has logged errors, the Output pill itself turns
+ * red (the badge is only hidden via the hidden attribute when the count is
+ * zero). Also wins over the shared hover tint and the .active accent, which
+ * have equal or lower specificity and are defined earlier. */
+#output-toggle:has(.error-badge:not([hidden])) {
+  border-color: var(--error);
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 15%, transparent);
+}
+
+/* Hovering the erroring pill deepens the red tint (and outranks the shared
+ * neutral toolbar hover with its extra :hover pseudo-class). */
+#output-toggle:has(.error-badge:not([hidden])):hover {
+  border-color: color-mix(in srgb, var(--error) 80%, #fff);
+  color: color-mix(in srgb, var(--error) 80%, #fff);
+  background: color-mix(in srgb, var(--error) 28%, transparent);
+}
+
 /* Tabler SVGs injected into the badges and warning log lines; sized to the
    surrounding text and baseline-aligned so they sit like glyphs. */
 .warning-badge svg,
