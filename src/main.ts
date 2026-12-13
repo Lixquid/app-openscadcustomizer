@@ -1,5 +1,5 @@
 import "./style.css";
-import { viewerFooterIcons, alertTriangleIcon, banIcon, fontIcon } from "./icons";
+import { viewerFooterIcons, alertTriangleIcon, banIcon, fontIcon, chevronDownIcon } from "./icons";
 import { FONT_FILES, purgeFontCache, type LoadedFont } from "./fonts";
 import { scanImports, resolveImportPath, virtualPathForUrl } from "./deps";
 import { applyValues, parseCustomizer, type CustomizerModel } from "./customizer";
@@ -29,6 +29,15 @@ const cancelLoadButton = document.querySelector<HTMLButtonElement>("#cancel-load
 const urlInput = document.querySelector<HTMLInputElement>("#url-input")!;
 const confirmLoadButton = document.querySelector<HTMLButtonElement>("#confirm-load")!;
 const loadProgress = document.querySelector<HTMLParagraphElement>("#load-progress")!;
+const loadMenuToggle = document.querySelector<HTMLButtonElement>("#load-menu-toggle")!;
+const loadMenu = document.querySelector<HTMLDivElement>("#load-menu")!;
+const loadFromUrlItem = document.querySelector<HTMLButtonElement>("#load-from-url")!;
+const loadFromTextItem = document.querySelector<HTMLButtonElement>("#load-from-text")!;
+const loadTextDialog = document.querySelector<HTMLDialogElement>("#load-text-dialog")!;
+const loadTextForm = document.querySelector<HTMLFormElement>("#load-text-form")!;
+const cancelLoadTextButton = document.querySelector<HTMLButtonElement>("#cancel-load-text")!;
+const confirmLoadTextButton = document.querySelector<HTMLButtonElement>("#confirm-load-text")!;
+const textInput = document.querySelector<HTMLTextAreaElement>("#text-input")!;
 
 // --- Page layout -------------------------------------------------------------
 
@@ -225,6 +234,8 @@ function clearModel() {
 function setBusy(value: boolean) {
   busy = value;
   confirmLoadButton.disabled = value;
+  confirmLoadTextButton.disabled = value;
+  textInput.disabled = value;
   panel?.setBusy(value);
   updateDownloadStlButton();
 }
@@ -236,7 +247,9 @@ function updateDownloadStlButton() {
   // The header's primary action follows the loaded model: Load before one is
   // loaded, Download STL once it is on screen.
   downloadStlButton.classList.toggle("primary", hasModel);
+  // The split dropdown halves always share the same emphasis.
   openLoadButton.classList.toggle("primary", !hasModel);
+  loadMenuToggle.classList.toggle("primary", !hasModel);
 }
 
 function downloadStl() {
@@ -256,11 +269,14 @@ downloadStlButton.addEventListener("click", downloadStl);
 
 // --- Load Model dialog -------------------------------------------------------
 
-openLoadButton.addEventListener("click", () => {
+/** Open the URL dialog, clearing any stale progress/error from a past load. */
+function openLoadDialog() {
   loadProgress.hidden = true;
   loadProgress.classList.remove("error");
   loadDialog.showModal();
-});
+}
+
+openLoadButton.addEventListener("click", openLoadDialog);
 
 cancelLoadButton.addEventListener("click", () => {
   loadDialog.close();
@@ -276,6 +292,63 @@ loadDialog.addEventListener("close", () => {
 loadForm.addEventListener("submit", (e) => {
   e.preventDefault();
   void startLoad(urlInput.value.trim());
+});
+
+// --- Load split dropdown -------------------------------------------------
+
+// The chevron half of the Load button gets an inline Tabler chevron.
+loadMenuToggle.innerHTML = chevronDownIcon;
+
+function setLoadMenu(open: boolean) {
+  loadMenu.hidden = !open;
+  loadMenuToggle.setAttribute("aria-expanded", String(open));
+}
+
+loadMenuToggle.addEventListener("click", (e) => {
+  // Stop the outside-click handler below from immediately closing the menu.
+  e.stopPropagation();
+  setLoadMenu(loadMenu.hidden);
+});
+
+// "Load from URL" duplicates the main Load button; "Load from text" opens
+// the pasted-source dialog.
+loadFromUrlItem.addEventListener("click", () => {
+  setLoadMenu(false);
+  openLoadDialog();
+});
+
+loadFromTextItem.addEventListener("click", () => {
+  setLoadMenu(false);
+  loadTextDialog.showModal();
+});
+
+// Clicking anywhere outside the menu (including the main Load button)
+// dismisses it.
+document.addEventListener("click", () => {
+  if (!loadMenu.hidden) setLoadMenu(false);
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !loadMenu.hidden) setLoadMenu(false);
+});
+
+// --- Load from Text dialog ----------------------------------------------
+
+// Synthetic entry URL for pasted models; virtualPathForUrl turns it into
+// /project/model.scad for the render worker's virtual filesystem.
+const INLINE_ENTRY_URL = "inline:///model.scad";
+
+cancelLoadTextButton.addEventListener("click", () => {
+  loadTextDialog.close();
+});
+
+loadTextForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (busy) return;
+  const source = textInput.value;
+  if (source.trim() === "") return;
+  loadTextDialog.close();
+  void applyModel(INLINE_ENTRY_URL, new Map([[INLINE_ENTRY_URL, source]]));
 });
 
 /** Download the dependency tree and, on success, apply and render it. */

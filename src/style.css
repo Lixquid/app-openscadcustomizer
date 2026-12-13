@@ -74,6 +74,7 @@ body {
  * header); Download STL takes over as the header's primary action once a
  * model is loaded. */
 #open-load:not(.primary),
+#load-menu-toggle:not(.primary),
 #download-stl:not(.primary) {
   padding: 0.4rem 0.9rem;
   border: 1px solid var(--border);
@@ -125,6 +126,7 @@ button.primary:not(:disabled):hover {
 /* Outlined buttons get a subtle tint and a brighter border. */
 button.secondary:not(:disabled):hover,
 #open-load:not(.primary):not(:disabled):hover,
+#load-menu-toggle:not(.primary):not(:disabled):hover,
 #download-stl:not(.primary):not(:disabled):hover,
 .customizer-header button:not(.primary):not(:disabled):hover,
 .customizer-entries-row button:not(.primary):not(.customizer-entries-toggle):not(:disabled):hover,
@@ -594,9 +596,81 @@ body.divider-dragging {
   color: var(--warning);
 }
 
+/* --- Load split dropdown -------------------------------------------------- */
+
+/* Joined Load button + chevron toggle; the menu floats below the toggle. */
+#load-split {
+  position: relative;
+  display: flex;
+}
+
+#load-split #open-load {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+#load-split #load-menu-toggle {
+  display: inline-flex;
+  align-items: center;
+  /* Overlap the adjacent outlined borders so they render as one. */
+  margin-left: -1px;
+  padding: 0.4rem 0.5rem;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* In the primary (solid accent) state there is no border, so draw a subtle
+ * divider between the two halves instead. */
+#load-split #load-menu-toggle.primary {
+  border-left: 1px solid rgb(255 255 255 / 0.4);
+}
+
+#load-split #load-menu-toggle svg {
+  width: 1rem;
+  height: 1rem;
+  display: block;
+}
+
+.split-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+/* The display above overrides the hidden attribute's default. */
+.split-menu[hidden] {
+  display: none;
+}
+
+.split-menu button {
+  padding: 0.45rem 0.7rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.split-menu button:hover {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
 /* --- Load Model dialog --------------------------------------------------- */
 
-#load-dialog {
+#load-dialog,
+#load-text-dialog {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--panel);
@@ -605,13 +679,36 @@ body.divider-dragging {
   width: min(560px, 90vw);
 }
 
-#load-dialog::backdrop {
+#load-dialog::backdrop,
+#load-text-dialog::backdrop {
   background: rgb(0 0 0 / 0.55);
 }
 
-#load-dialog h2 {
+#load-dialog h2,
+#load-text-dialog h2 {
   margin: 0 0 0.85rem;
   font-size: 1.1rem;
+}
+
+#load-text-dialog #text-input {
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  font-size: 0.9rem;
+  resize: vertical;
+}
+
+#load-text-dialog #text-input:focus {
+  outline: 1px solid var(--accent);
+  border-color: var(--accent);
+}
+
+#load-text-dialog #text-input:disabled {
+  opacity: 0.6;
 }
 
 #load-dialog #url-input {

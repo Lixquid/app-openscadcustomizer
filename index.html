@@ -11,7 +11,16 @@
         <h1>OpenSCAD Preview</h1>
         <div id="titlebar-actions">
           <button id="download-stl" type="button" disabled title="Download the rendered model as STL">Download STL</button>
-          <button id="open-load" type="button" class="primary">Load</button>
+          <!-- Split dropdown: the main button opens the URL dialog; the
+               chevron opens extra load options. -->
+          <div id="load-split">
+            <button id="open-load" type="button" class="primary">Load</button>
+            <button id="load-menu-toggle" type="button" class="primary" aria-haspopup="menu" aria-expanded="false" title="More load options"></button>
+            <div id="load-menu" class="split-menu" role="menu" hidden>
+              <button id="load-from-url" type="button" role="menuitem">Load from URL</button>
+              <button id="load-from-text" type="button" role="menuitem">Load from Text</button>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -107,6 +116,22 @@
         <div class="dialog-buttons">
           <button id="cancel-load" type="button" class="secondary">Cancel</button>
           <button id="confirm-load" type="submit" class="primary">Load</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="load-text-dialog">
+      <form id="load-text-form">
+        <h2>Load from Text</h2>
+        <textarea
+          id="text-input"
+          rows="12"
+          placeholder="cube(10);"
+          spellcheck="false"
+          required
+        ></textarea>
+        <div class="dialog-buttons">
+          <button id="cancel-load-text" type="button" class="secondary">Cancel</button>
+          <button id="confirm-load-text" type="submit" class="primary">Load</button>
         </div>
       </form>
     </dialog>
