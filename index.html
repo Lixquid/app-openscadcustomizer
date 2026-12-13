@@ -3,12 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OpenSCAD Preview</title>
+    <title>OpenSCAD Customizer</title>
   </head>
   <body>
     <div id="app">
       <header id="titlebar">
-        <h1>OpenSCAD Preview</h1>
+        <!-- Clickable title opens the About dialog; a real button keeps
+             keyboard focus/activation with heading styling applied in CSS. -->
+        <h1><button id="app-title" type="button" title="About OpenSCAD Customizer">OpenSCAD Customizer</button></h1>
         <div id="titlebar-actions">
           <button id="download-stl" type="button" disabled title="Download the rendered model as STL">Download STL</button>
           <!-- Split dropdown: the main button opens the URL dialog; the
@@ -88,6 +90,18 @@
       </nav>
     </div>
 
+    <dialog id="about-dialog">
+      <h2>OpenSCAD Customizer</h2>
+      <p class="about-meta">
+        by <a href="https://lixquid.com" target="_blank" rel="noopener">Lixquid</a>
+      </p>
+      <p class="about-meta">
+        <a href="https://github.com/Lixquid/app-openscadcustomizer" target="_blank" rel="noopener">Source code</a>, MIT License
+      </p>
+      <div class="dialog-buttons">
+        <button id="about-dialog-close" type="button" class="secondary">Close</button>
+      </div>
+    </dialog>
     <dialog id="confirm-dialog">
       <h2 id="confirm-dialog-title"></h2>
       <p id="confirm-dialog-message"></p>

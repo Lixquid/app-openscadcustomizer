@@ -56,6 +56,21 @@ body {
   white-space: nowrap;
 }
 
+/* The title is a real button (keyboard focusable/activatable) styled as
+ * plain heading text; hovering hints that it opens the About dialog. */
+#app-title {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+#app-title:hover {
+  color: var(--accent);
+}
+
 /* Hide the title when horizontal space is scarce. */
 @media (max-width: 480px) {
   #titlebar h1 {
@@ -688,7 +703,8 @@ body.divider-dragging {
 /* --- Load Model dialog --------------------------------------------------- */
 
 #load-dialog,
-#load-text-dialog {
+#load-text-dialog,
+#about-dialog {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--panel);
@@ -698,14 +714,32 @@ body.divider-dragging {
 }
 
 #load-dialog::backdrop,
-#load-text-dialog::backdrop {
+#load-text-dialog::backdrop,
+#about-dialog::backdrop {
   background: rgb(0 0 0 / 0.55);
 }
 
 #load-dialog h2,
-#load-text-dialog h2 {
+#load-text-dialog h2,
+#about-dialog h2 {
   margin: 0 0 0.85rem;
   font-size: 1.1rem;
+}
+
+/* Author / source lines in the About dialog, with accent-coloured links. */
+#about-dialog .about-meta {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+#about-dialog a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+#about-dialog a:hover {
+  text-decoration: underline;
 }
 
 #load-text-dialog #text-input {

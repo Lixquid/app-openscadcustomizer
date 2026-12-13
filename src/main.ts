@@ -66,6 +66,9 @@ const fileDialog = document.querySelector<HTMLDialogElement>("#file-dialog")!;
 const fileDialogName = document.querySelector<HTMLElement>("#file-dialog-name")!;
 const fileDialogContent = document.querySelector<HTMLPreElement>("#file-dialog-content")!;
 const fileDialogClose = document.querySelector<HTMLButtonElement>("#file-dialog-close")!;
+const appTitleButton = document.querySelector<HTMLButtonElement>("#app-title")!;
+const aboutDialog = document.querySelector<HTMLDialogElement>("#about-dialog")!;
+const aboutDialogClose = document.querySelector<HTMLButtonElement>("#about-dialog-close")!;
 const confirmDialog = document.querySelector<HTMLDialogElement>("#confirm-dialog")!;
 const confirmDialogTitle = document.querySelector<HTMLElement>("#confirm-dialog-title")!;
 const confirmDialogMessage = document.querySelector<HTMLElement>("#confirm-dialog-message")!;
@@ -609,6 +612,16 @@ filesList.addEventListener("click", (event) => {
 });
 
 fileDialogClose.addEventListener("click", () => fileDialog.close());
+
+// --- About dialog ------------------------------------------------------------
+
+appTitleButton.addEventListener("click", () => {
+  aboutDialog.showModal();
+});
+
+aboutDialogClose.addEventListener("click", () => {
+  aboutDialog.close();
+});
 
 /**
  * Ask the user for confirmation via the confirm dialog. Resolves to true
