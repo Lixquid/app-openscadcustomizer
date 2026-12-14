@@ -4,8 +4,70 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>OpenSCAD Customizer</title>
+    <!-- Boot overlay styling is inlined (not in src/style.css) because that
+         stylesheet is bundled with main.ts and only arrives once the app JS
+         has loaded — the very thing the overlay covers. -->
+    <style>
+      #boot-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.9rem;
+        background: #16181d;
+        color: #e5e9f0;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        font-size: 15px;
+      }
+      #boot-overlay .boot-spinner {
+        width: 2rem;
+        height: 2rem;
+        border: 3px solid #2e3440;
+        border-top-color: #4c8dff;
+        border-radius: 50%;
+        animation: boot-spin 0.9s linear infinite;
+      }
+      #boot-overlay.boot-error .boot-spinner {
+        display: none;
+      }
+      #boot-overlay .boot-retry {
+        display: none;
+        padding: 0.35rem 1rem;
+        background: #4c8dff;
+        color: #16181d;
+        border: none;
+        border-radius: 6px;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      #boot-overlay.boot-error .boot-retry {
+        display: inline-block;
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-overlay .boot-spinner {
+          animation-duration: 3s;
+        }
+      }
+    </style>
   </head>
   <body>
+    <!-- Shown until src/main.ts finishes executing (dispatches "app-booted")
+         or the inline script below detects a load/startup failure. -->
+    <div id="boot-overlay" role="status" aria-live="polite">
+      <div class="boot-spinner"></div>
+      <div class="boot-message">Loading OpenSCAD Customizer…</div>
+      <button class="boot-retry" type="button">Retry</button>
+    </div>
+
     <div id="app">
       <header id="titlebar">
         <!-- Clickable title opens the About dialog; a real button keeps
@@ -150,5 +212,66 @@
       </form>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
+    <!-- Classic (non-module) inline script: runs immediately, even on
+         browsers that fail to fetch or execute the module bundle. Plain ES5
+         syntax so it works everywhere, including browsers too old to run
+         the app itself. -->
+    <script>
+      (function () {
+        var overlay = document.getElementById("boot-overlay");
+        if (!overlay) return;
+        var message = overlay.querySelector(".boot-message");
+        var retry = overlay.querySelector(".boot-retry");
+        var booted = false;
+
+        function showError(text) {
+          clearTimeout(softTimer);
+          clearTimeout(hardTimer);
+          overlay.classList.add("boot-error");
+          message.textContent = text;
+        }
+
+        // Slow-network hint while the bundle is still coming in.
+        var softTimer = setTimeout(function () {
+          if (!booted && !overlay.classList.contains("boot-error")) {
+            message.textContent = "Loading is taking longer than expected\u2026";
+          }
+        }, 15000);
+
+        // If the module never runs (hung or blocked request), surface a
+        // retry affordance; a late success still removes the overlay.
+        var hardTimer = setTimeout(function () {
+          if (!booted) showError("Still loading \u2014 check your connection, then retry.");
+        }, 90000);
+
+        // Capture phase sees both resource load failures (the bundle or its
+        // chunks) and uncaught runtime errors thrown while main.ts executes.
+        window.addEventListener(
+          "error",
+          function (e) {
+            if (booted) return;
+            var target = e.target;
+            if (target && (target.tagName === "SCRIPT" || target.tagName === "LINK")) {
+              showError("Failed to load required files. Retry?");
+            } else if (e.message) {
+              showError("Startup failed: " + e.message);
+            }
+          },
+          true,
+        );
+
+        // Dispatched by src/main.ts once the app has fully initialised.
+        window.addEventListener("app-booted", function () {
+          booted = true;
+          clearTimeout(softTimer);
+          clearTimeout(hardTimer);
+          overlay.parentNode.removeChild(overlay);
+        });
+
+        retry.addEventListener("click", function () {
+          window.location.reload();
+        });
+      })();
+    </script>
   </body>
 </html>

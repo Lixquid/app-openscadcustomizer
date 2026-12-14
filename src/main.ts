@@ -859,3 +859,9 @@ if (hashUrl !== "") {
     // The anchor is not a valid absolute URL; ignore it.
   }
 }
+
+// --- Boot complete ------------------------------------------------------------
+
+// Tell the inline boot overlay in index.html that the app module finished
+// executing so it can remove itself (it stays up as a spinner until now).
+window.dispatchEvent(new Event("app-booted"));
